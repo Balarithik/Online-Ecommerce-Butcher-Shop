@@ -16,6 +16,7 @@ from cloudinary.exceptions import Error as CloudinaryError
 from main.settings import _cloudinary_credentials
 from store.models import Products, StorePricing
 from orders.models import Order, NotificationDelivery
+from home.models import CustomerFeedback
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -27,6 +28,57 @@ class AdminEndpointTests(TestCase):
             'test-password',
         )
         self.client.force_login(self.admin)
+
+    def test_feedback_center_displays_customer_feedback_and_rating_summary(self):
+        customer = get_user_model().objects.create_user(
+            username="feedback-customer", email="feedback@example.com",
+            first_name="Feedback", last_name="Customer",
+        )
+        CustomerFeedback.objects.create(
+            user=customer, category="website", rating=5,
+            message="The ordering experience was smooth.",
+            contact_email="feedback@example.com",
+        )
+        CustomerFeedback.objects.create(
+            category="delivery", rating=3,
+            message="Please improve delivery updates.",
+        )
+
+        response = self.client.get(reverse("admin_feedback"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Customer Feedback")
+        self.assertContains(response, "The ordering experience was smooth.")
+        self.assertContains(response, "Please improve delivery updates.")
+        self.assertContains(response, "Average rating")
+        self.assertEqual(response.context["total_feedback"], 2)
+        self.assertEqual(response.context["average_rating"], 4)
+        self.assertEqual(response.context["positive_feedback"], 1)
+
+    def test_feedback_center_filters_by_category_rating_and_search(self):
+        CustomerFeedback.objects.create(
+            category="website", rating=5,
+            message="Website was very easy to use.",
+        )
+        CustomerFeedback.objects.create(
+            category="delivery", rating=2,
+            message="Delivery was delayed.",
+        )
+
+        response = self.client.get(reverse("admin_feedback"), {
+            "category": "delivery", "rating": "2", "q": "delayed",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Delivery was delayed.")
+        self.assertNotContains(response, "Website was very easy to use.")
+        self.assertEqual(response.context["feedback_page"].paginator.count, 1)
+
+    def test_feedback_center_requires_admin_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("admin_feedback"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin_login/", response.url)
 
     def test_notification_center_is_available_from_custom_admin(self):
         order = Order.objects.create(
