@@ -6,9 +6,8 @@
     <div>
       <p class="text-xs font-bold uppercase tracking-wider text-primary">Customer voice</p>
       <h1 class="mt-1 text-2xl font-black tracking-tight text-on-surface md:text-3xl">Customer Feedback</h1>
-      <p class="mt-1 text-sm text-on-surface-variant">Review ratings and suggestions submitted through the testing feedback form.</p>
+      
     </div>
-    <a href="{% url 'admin_dashboard' %}" class="rounded-xl border border-primary/15 bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-primary/5">Back to dashboard</a>
   </div>
 
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -28,7 +27,7 @@
   <div class="overflow-hidden rounded-2xl border border-primary/10 bg-white shadow-sm">
     <div class="border-b border-slate-100 px-5 py-4">
       <h2 class="font-bold">Submitted feedback</h2>
-      <p class="mt-1 text-xs text-slate-500">Newest responses appear first. Feedback is displayed as submitted.</p>
+      
     </div>
     <div class="divide-y divide-slate-100">
       {% for item in feedback_page %}
