@@ -13,7 +13,7 @@ from django.shortcuts import render, redirect, HttpResponse, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.contrib import messages
-from django.db.models import Sum, Count, Q, Case, When, Value, IntegerField
+from django.db.models import Sum, Count, Avg, Q, Case, When, Value, IntegerField
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -346,7 +346,7 @@ def admin_feedback(request):
         )
 
     total_feedback = CustomerFeedback.objects.count()
-    average_rating = CustomerFeedback.objects.aggregate(value=__import__("django.db.models", fromlist=["Avg"]).Avg("rating"))["value"]
+    average_rating = CustomerFeedback.objects.aggregate(value=Avg("rating"))["value"]
     positive_feedback = CustomerFeedback.objects.filter(rating__gte=4).count()
     category_counts = {
         value: CustomerFeedback.objects.filter(category=value).count()
