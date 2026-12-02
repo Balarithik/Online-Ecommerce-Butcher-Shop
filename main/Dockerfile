@@ -38,9 +38,11 @@ RUN chmod +x /app/entrypoint.sh && sed -i 's/\r$//' /app/entrypoint.sh
 EXPOSE 8000
 
 # Health check using Python (avoids installing curl)
-HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.request; port=os.environ.get('PORT'); urllib.request.urlopen('http://127.0.0.1:' + port + '/healthz/') if port else None"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+    CMD ["python", "-c", "import os, urllib.request; port=os.environ.get('PORT', '8000'); urllib.request.urlopen('http://127.0.0.1:' + port + '/healthz/', timeout=4)"]
 
 ENTRYPOINT ["/app/entrypoint.sh"]
 
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8000} --workers 3 --threads 2 --timeout 120 main.wsgi:application"]
+# Run the web server and notification queue consumer under one PID 1 supervisor.
+# Both processes use the same Django settings and DATABASE_URL.
+CMD ["python", "/app/container_supervisor.py"]

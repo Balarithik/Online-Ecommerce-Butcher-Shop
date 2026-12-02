@@ -173,13 +173,13 @@ Customer `/signup/` and `/login/` (and admin login) use `@never_cache` + `@ensur
 
 The notification system uses a database-backed outbox. Order placement and subsequent order status transitions enqueue email, plus WhatsApp and SMS only when the customer explicitly checks each channel's separate consent box. A unique `(order, channel, event)` constraint prevents duplicate queue rows.
 
-### Render environment variables
+### Docker environment variables
 
-Set these in the web service and notification worker service:
+Set these values in the root `.env` file (copy `.env.example`). Docker Compose passes them into the Django container, which runs both Gunicorn and the notification queue consumer under `container_supervisor.py`.
 
 - `RESEND_API_KEY`: Resend API key (secret).
 - `RESEND_FROM_EMAIL`: verified sender, e.g. `Lakshmi Broilers <orders@your-verified-domain.in>`.
-- `NOTIFICATION_SITE_URL`: public HTTPS base URL, e.g. `https://lakshmi-broliers.onrender.com`.
+- `NOTIFICATION_SITE_URL`: public HTTPS base URL used in order tracking links.
 - `WHATSAPP_CLOUD_ACCESS_TOKEN`: Meta permanent/system-user token (secret).
 - `WHATSAPP_PHONE_NUMBER_ID`: WhatsApp Cloud API phone-number ID.
 - `WHATSAPP_ORDER_TEMPLATE`: approved utility template name.
@@ -187,25 +187,29 @@ Set these in the web service and notification worker service:
 - `WHATSAPP_GRAPH_API_VERSION`: supported Graph API version (default `v22.0`).
 - `ORDER_NOTIFICATION_COUNTRY_CODE`: default `91` for India.
 - `MSG91_AUTH_KEY`: MSG91 API auth key (secret).
-- `MSG91_SMS_TEMPLATE_ID`: active MSG91 Flow template ID, mapped to your approved Indian DLT template.
+- `MSG91_SMS_TEMPLATE_ID`: active MSG91 Flow template ID mapped to your approved Indian DLT template.
+- `NOTIFICATION_POLL_INTERVAL`: worker polling interval in seconds (default `15`, minimum `5`).
+- `NOTIFICATION_BATCH_LIMIT`: maximum deliveries processed per poll (default `50`).
 
-The WhatsApp utility template must contain four body placeholders in this order: order ID, current order status, order total, and order-tracking URL. Configure and approve the template in Meta WhatsApp Manager before enabling live WhatsApp delivery.\n\nFor MSG91, create an SMS Flow template with three variables in this exact order: `VAR1` = order ID, `VAR2` = current status, `VAR3` = order total. For Indian numbers, map the template to your DLT-approved template ID and sender ID, verify it in MSG91, and make that version active. Never commit API keys or tokens.
+The WhatsApp utility template must contain four body placeholders in this order: order ID, current order status, order total, and order-tracking URL. For MSG91, create an SMS Flow template with three variables in this order: `VAR1` = order ID, `VAR2` = current status, `VAR3` = order total. Map it to your approved DLT template and sender ID in India. Resend production sending requires a verified sender domain. Never commit API keys or tokens.
 
-### Deploy the worker
+### Docker notification worker
 
-The web service only enqueues notifications. It does not send them itself. A separate long-running worker is required.
+No separate Render Background Worker or second container is required. The Docker image starts:
+1. Django migrations, superuser bootstrap and static collection through the existing entrypoint.
+2. The notification consumer: `python manage.py process_notifications --loop`.
+3. Gunicorn serving the Django application.
 
-1. Deploy the web service first so the existing entrypoint applies migrations.
-2. In Render, create a **Background Worker** using this repository, Docker runtime, root/build directory `main`, and Dockerfile path `Dockerfile`.
-3. Set the worker's start command to:
+The supervisor manages both long-running processes in the same container. If either exits unexpectedly, the container exits non-zero so Docker's `restart: unless-stopped` policy can restart it. SIGTERM/SIGINT trigger graceful shutdown. Both processes use the same environment and database connection.
 
-   ```bash
-   python manage.py process_notifications --loop --interval 30 --limit 100
-   ```
+For Docker Compose, copy the root `.env.example` to `.env`, configure provider credentials, then rebuild and recreate the app:
 
-4. Copy the notification environment variables listed above to the worker. Also set `SKIP_DJANGO_STARTUP_TASKS=1` on the worker so it does not race the web service to run migrations/collectstatic. The worker and web service must use the same PostgreSQL `DATABASE_URL`; do not use separate SQLite files.
-5. Deploy the worker and check its logs for `Notification worker started`.
-6. Place a test order. Check Django Admin → Orders → Notification deliveries. Pending rows should be processed; successful sends become Sent, while provider errors remain visible in Last error and are retried.
+```bash
+docker compose up -d --build --force-recreate main
+docker compose logs -f main
+```
+
+Look for both `Starting notification worker` and `Starting Gunicorn web server` in the logs. After a test order, check Django Admin → Notification Deliveries. Pending rows should be processed; successful provider requests become Sent, while provider errors remain visible in Last error and are retried.
 
 The worker retries provider failures with increasing delays, up to six attempts. Email is skipped when the signed-in customer's account has no email address. WhatsApp and SMS are sent only when the customer checks their respective consent boxes. Meta requires an approved Utility template. MSG91 requires an active template mapped to the approved DLT template and sender ID in India. Resend production sending requires a verified sender domain; the default Resend test sender is not a production sender.
 
