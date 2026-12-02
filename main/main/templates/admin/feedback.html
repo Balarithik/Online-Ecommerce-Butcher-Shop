@@ -1,0 +1,67 @@
+{% extends "admin/base.html" %}
+{% block title %}Customer Feedback - Lakshmi Broliers Admin{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-[1400px] space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wider text-primary">Customer voice</p>
+      <h1 class="mt-1 text-2xl font-black tracking-tight text-on-surface md:text-3xl">Customer Feedback</h1>
+      <p class="mt-1 text-sm text-on-surface-variant">Review ratings and suggestions submitted through the testing feedback form.</p>
+    </div>
+    <a href="{% url 'admin_dashboard' %}" class="rounded-xl border border-primary/15 bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-primary/5">Back to dashboard</a>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-2xl border border-primary/10 bg-white p-5"><p class="text-xs font-semibold text-slate-500">Total responses</p><p class="mt-2 text-3xl font-black">{{ total_feedback }}</p></div>
+    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5"><p class="text-xs font-semibold text-amber-800">Average rating</p><p class="mt-2 text-3xl font-black text-amber-900">{% if average_rating %}{{ average_rating|floatformat:1 }} / 5{% else %}—{% endif %}</p></div>
+    <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p class="text-xs font-semibold text-emerald-800">Positive (4–5 stars)</p><p class="mt-2 text-3xl font-black text-emerald-900">{{ positive_feedback }}</p></div>
+    <div class="rounded-2xl border border-primary/10 bg-white p-5"><p class="text-xs font-semibold text-slate-500">Showing</p><p class="mt-2 text-3xl font-black">{{ feedback_page.paginator.count }}</p></div>
+  </div>
+
+  <form method="get" class="grid grid-cols-1 gap-3 rounded-2xl border border-primary/10 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <input name="q" value="{{ query }}" placeholder="Search message, customer or email" class="rounded-xl border-slate-200 text-sm">
+    <select name="category" class="rounded-xl border-slate-200 text-sm"><option value="">All categories</option>{% for value,label in category_choices %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="rating" class="rounded-xl border-slate-200 text-sm"><option value="">All ratings</option>{% for value in "12345" %}<option value="{{ value }}" {% if rating == value %}selected{% endif %}>{{ value }} star{{ value|pluralize }}</option>{% endfor %}</select>
+    <button class="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary-container" type="submit">Apply filters</button>
+  </form>
+
+  <div class="overflow-hidden rounded-2xl border border-primary/10 bg-white shadow-sm">
+    <div class="border-b border-slate-100 px-5 py-4">
+      <h2 class="font-bold">Submitted feedback</h2>
+      <p class="mt-1 text-xs text-slate-500">Newest responses appear first. Feedback is displayed as submitted.</p>
+    </div>
+    <div class="divide-y divide-slate-100">
+      {% for item in feedback_page %}
+      <article class="space-y-3 p-5">
+        <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full bg-primary/5 px-2.5 py-1 text-xs font-bold text-primary">{{ item.get_category_display }}</span>
+              <span class="text-sm font-bold text-amber-700" aria-label="{{ item.rating }} out of 5 stars">{% for star in "12345" %}{% if forloop.counter <= item.rating %}★{% else %}☆{% endif %}{% endfor %} <span class="text-xs">{{ item.rating }}/5</span></span>
+            </div>
+            <p class="mt-2 text-sm font-semibold text-on-surface">{% if item.user %}{{ item.user.get_full_name|default:item.user.username }}{% else %}Guest customer{% endif %}</p>
+            <p class="text-xs text-slate-500">{% if item.contact_email %}{{ item.contact_email }}{% else %}No contact email provided{% endif %}</p>
+          </div>
+          <time class="text-xs text-slate-500">{{ item.created_at|date:"d M Y, H:i" }}</time>
+        </div>
+        <p class="whitespace-pre-wrap break-words text-sm leading-6 text-on-surface">{{ item.message }}</p>
+      </article>
+      {% empty %}
+      <div class="px-5 py-14 text-center">
+        <span class="material-symbols-outlined text-4xl text-primary/40">rate_review</span>
+        <p class="mt-2 font-bold text-slate-700">No feedback found</p>
+        <p class="mt-1 text-sm text-slate-500">New customer submissions will appear here.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if feedback_page.has_other_pages %}
+  <nav class="flex items-center justify-between gap-3" aria-label="Feedback pages">
+    {% if feedback_page.has_previous %}<a class="rounded-lg border border-primary/15 bg-white px-4 py-2 text-sm font-semibold text-primary" href="?q={{ query|urlencode }}&category={{ category|urlencode }}&rating={{ rating|urlencode }}&page={{ feedback_page.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
+    <span class="text-xs text-slate-500">Page {{ feedback_page.number }} of {{ feedback_page.paginator.num_pages }}</span>
+    {% if feedback_page.has_next %}<a class="rounded-lg border border-primary/15 bg-white px-4 py-2 text-sm font-semibold text-primary" href="?q={{ query|urlencode }}&category={{ category|urlencode }}&rating={{ rating|urlencode }}&page={{ feedback_page.next_page_number }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}
