@@ -13,7 +13,7 @@ from django.shortcuts import render, redirect, HttpResponse, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.contrib import messages
-from django.db.models import Sum, Count, Q, Case, When, Value, IntegerField
+from django.db.models import Sum, Count, Avg, Q, Case, When, Value, IntegerField
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -21,6 +21,7 @@ from django.views.decorators.cache import never_cache
 from PIL import Image, UnidentifiedImageError
 from store.models import Products, StorePricing
 from orders.models import Order, NotificationDelivery
+from home.models import CustomerFeedback
 from orders.notifications import enqueue_order_event
 from .forms import CloudinaryProductForm
 
@@ -319,6 +320,52 @@ def admin_notifications(request):
         "channel_choices": NotificationDelivery.CHANNEL_CHOICES,
         "status_choices": NotificationDelivery.STATUS_CHOICES,
         "event_choices": NotificationDelivery.EVENT_CHOICES,
+    })
+
+
+@login_required(login_url='/admin_login/')
+@user_passes_test(lambda u: u.is_superuser, login_url='/admin_login/')
+def admin_feedback(request):
+    feedback = CustomerFeedback.objects.select_related("user").all()
+    category = request.GET.get("category", "").strip()
+    rating = request.GET.get("rating", "").strip()
+    query = request.GET.get("q", "").strip()
+
+    valid_categories = {choice[0] for choice in CustomerFeedback.CATEGORY_CHOICES}
+    if category in valid_categories:
+        feedback = feedback.filter(category=category)
+    if rating in {"1", "2", "3", "4", "5"}:
+        feedback = feedback.filter(rating=int(rating))
+    if query:
+        feedback = feedback.filter(
+            Q(message__icontains=query)
+            | Q(contact_email__icontains=query)
+            | Q(user__username__icontains=query)
+            | Q(user__first_name__icontains=query)
+            | Q(user__last_name__icontains=query)
+        )
+
+    total_feedback = CustomerFeedback.objects.count()
+    average_rating = CustomerFeedback.objects.aggregate(value=Avg("rating"))["value"]
+    positive_feedback = CustomerFeedback.objects.filter(rating__gte=4).count()
+    category_counts = {
+        value: CustomerFeedback.objects.filter(category=value).count()
+        for value, _label in CustomerFeedback.CATEGORY_CHOICES
+    }
+
+    from django.core.paginator import Paginator
+    page_obj = Paginator(feedback, 25).get_page(request.GET.get("page"))
+
+    return render(request, "admin/feedback.html", {
+        "feedback_page": page_obj,
+        "total_feedback": total_feedback,
+        "average_rating": average_rating,
+        "positive_feedback": positive_feedback,
+        "category_counts": category_counts,
+        "category_choices": CustomerFeedback.CATEGORY_CHOICES,
+        "category": category,
+        "rating": rating,
+        "query": query,
     })
 
 
