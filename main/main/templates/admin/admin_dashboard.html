@@ -4,50 +4,12 @@
 {% block content %}
 <div class="mx-auto min-w-0 max-w-[1400px] space-y-6 sm:space-y-8">
   
-  <!-- Top Welcome Banner -->
-  <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-    <div>
-      <div class="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider mb-1">
-        Store Operations
-      </div>
-      <h1 class="text-2xl md:text-3xl font-black text-on-surface tracking-tight">Dashboard Overview</h1>
-      
-    </div>
-
-    <!-- Actions -->
-    <div class="flex flex-wrap items-center gap-2">
-      <a 
-        href="{% url 'admin_orders' %}" 
-        class="px-4 py-2.5 rounded-xl bg-white border border-primary/10 text-primary text-xs font-bold hover:bg-primary/5 transition-all shadow-xs flex items-center gap-1.5"
-      >
-        <span class="material-symbols-outlined text-[18px]">receipt_long</span>
-        <span>All Orders</span>
-      </a>
-      <a
-        href="{% url 'admin_notifications' %}"
-        class="px-4 py-2.5 rounded-xl bg-white border border-primary/10 text-primary text-xs font-bold hover:bg-primary/5 transition-all shadow-xs flex items-center gap-1.5"
-      >
-        <span class="material-symbols-outlined text-[18px]">notifications_active</span>
-        <span>Notification Deliveries</span>
-      </a>
-      <a
-        href="{% url 'admin_feedback' %}"
-        class="px-4 py-2.5 rounded-xl bg-white border border-primary/10 text-primary text-xs font-bold hover:bg-primary/5 transition-all shadow-xs flex items-center gap-1.5"
-      >
-        <span class="material-symbols-outlined text-[18px]">reviews</span>
-        <span>Customer Feedback</span>
-      </a>
-      <a 
-        href="{% url 'admin_customers' %}" 
-        class="px-4 py-2.5 rounded-xl bg-white border border-primary/10 text-primary text-xs font-bold hover:bg-primary/5 transition-all shadow-xs flex items-center gap-1.5"
-      >
-        <span class="material-symbols-outlined text-[18px]">groups</span>
-        <span>Customers</span>
-      </a>
-    </div>
+  <!-- Dashboard heading -->
+  <div>
+    <h1 class="text-2xl md:text-3xl font-black text-on-surface tracking-tight">Dashboard Overview</h1>
   </div>
 
-  <!-- KPI Metric Bento Grid -->
+  <!-- Key store metrics -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
     
     <!-- 1. Revenue -->
@@ -104,7 +66,7 @@
       </div>
       <div>
         <p class="text-2xl font-black text-on-surface">{{ available_products }} <span class="text-xs font-normal  text-primary">/ {{ total_products }}</span></p>
-        <p class="text-[11px] text-primary font-semibold mt-1">{{ available_products }} cuts ready in stock</p>
+        <p class="text-[11px] text-on-surface-variant font-semibold mt-1">Available products</p>
       </div>
     </div>
 
@@ -118,7 +80,7 @@
       </div>
       <div>
         <p class="text-2xl font-black text-on-surface">{{ total_customers }}</p>
-        <p class="text-[11px] text-primary font-semibold mt-1">Registered member accounts</p>
+        <p class="text-[11px] text-on-surface-variant font-semibold mt-1">Registered accounts</p>
       </div>
     </div>
 
@@ -130,7 +92,7 @@
     <div class="p-5 md:p-6 border-b  border-primary/10  flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-container-low">
       <div>
         <h2 class="font-bold text-base text-on-surface">Recent Customer Orders</h2>
-        <p class="text-xs  text-primary">Latest delivery requests and cut preferences</p>
+         
       </div>
       <a href="{% url 'admin_orders' %}" class="text-xs font-bold text-primary hover:underline flex items-center gap-1">
         View All Orders Queue
@@ -168,7 +130,7 @@
                 <a 
                   href="https://wa.me/91{{ order.mobile }}?text=Hi%20{{ order.name }},%20your%20Lakshmi%20Broliers%20order%20%23{{ order.order_id }}%20is%20being%20prepared!" 
                   target="_blank" 
-                  class="text-emerald-700 hover: text-primary" 
+                  class="text-primary hover:underline" 
                   title="WhatsApp Customer"
                 >
                   <span class="material-symbols-outlined text-[14px]">chat</span>
@@ -188,12 +150,9 @@
             <!-- Slot & Address -->
             <td class="py-3.5 px-4 max-w-[200px]">
               <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold mb-1 {% if 'Express' in order.delivery_slot %}bg-primary/10 text-primary border border-primary/20{% else %}bg-surface-container  text-primary{% endif %}">
-                ⚡ {{ order.delivery_slot|default:'Express 45m' }}
+                {{ order.delivery_slot|default:'Standard' }}
               </span>
               <p class=" text-primary truncate" title="{{ order.location }}">{{ order.location }}</p>
-              {% if order.latitude is not None and order.longitude is not None %}
-              <a href="https://www.google.com/maps?q={{ order.latitude }},{{ order.longitude }}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-primary hover:underline">Open shared GPS pin</a>
-              {% endif %}
             </td>
 
             <!-- Price -->
@@ -218,7 +177,7 @@
               </span>
               {% elif order.status == 'preparing' %}
               <span class="inline-flex items-center gap-1 bg-primary/5 text-primary px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase">
-                🔪 Cutting
+                Cutting
               </span>
               {% else %}
               <span class="inline-flex items-center gap-1 bg-primary/5 text-primary px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase">
@@ -255,7 +214,7 @@
         <div class="flex items-start justify-between gap-3 border-b border-outline-variant/40 bg-surface-container-low/70 px-4 py-3">
           <div>
             <p class="text-sm font-black text-on-surface">Order #{{ order.order_id }}</p>
-            <p class="mt-0.5 text-[11px] text-on-surface-variant">{% if order.created_at %}{{ order.created_at|date:"M d, Y · H:i" }}{% else %}Date unavailable{% endif %}</p>
+            <p class="mt-0.5 text-[11px] text-on-surface-variant">{{ order.created_at|date:"M d, Y · H:i" }}</p>
           </div>
           {% if order.status == 'delivered' %}
           <span class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold uppercase text-emerald-800">Delivered</span>
@@ -292,15 +251,9 @@
           <div class="text-xs">
             <span class="inline-flex max-w-full items-center gap-1 rounded-lg bg-primary/5 px-2.5 py-1 font-bold text-primary">
               <span class="material-symbols-outlined text-[15px]">electric_moped</span>
-              <span class="break-words">{{ order.delivery_slot|default:'Express 45m' }}</span>
+              <span class="break-words">{{ order.delivery_slot|default:'Standard' }}</span>
             </span>
             <p class="mt-2 break-words leading-relaxed text-on-surface-variant">{{ order.location|default:'Address not provided' }}</p>
-            {% if order.latitude is not None and order.longitude is not None %}
-            <a href="https://www.google.com/maps?q={{ order.latitude }},{{ order.longitude }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 font-bold text-primary hover:underline">
-              <span class="material-symbols-outlined text-[15px]">my_location</span>
-              Open shared GPS pin
-            </a>
-            {% endif %}
           </div>
 
           <button
