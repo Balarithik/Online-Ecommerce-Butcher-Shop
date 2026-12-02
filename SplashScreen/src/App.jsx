@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import './App.css';
-import logo from './assets/logo.png';
 
 // Vite injects this value at build time. Keep a production fallback so a
 // missing static-host environment variable cannot crash the React app.
@@ -96,27 +95,12 @@ export default function App() {
   return (
     <div className="relative min-h-screen w-full bg-[#faf8f6] text-on-surface flex flex-col justify-between items-center px-6 py-10 overflow-hidden select-none font-sans antialiased">
 
-      {/* TOP: Clean status & location */}
-      <header className="relative z-10 w-full max-w-md flex items-center justify-between text-xs text-stone-600">
-        <div className="flex items-center gap-2">
-          <span className={`w-2 h-2 rounded-full ${isReady ? 'bg-emerald-600' : 'bg-primary'}`} />
-          <span className="font-semibold uppercase tracking-wider text-[11px]">
-            {connectionFailed ? 'Connection unavailable' : serverOnline ? 'Delivery Hub Active' : 'Connecting to Hub'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 text-stone-500 text-[11px] font-medium">
-          <span className="material-symbols-outlined text-[15px] text-stone-600">location_on</span>
-          <span>Lakshmi Broliers, Railway station road, Uchipuli, Ramanathapuram 623534</span>
-        </div>
-      </header>
-
       {/* CENTER: Authentic Brand Identity & Clean Progress Indicator */}
       <div className="relative z-10 flex flex-col items-center justify-center my-auto w-full max-w-sm text-center">
         {/* Brand Logo in clean, grounded frame */}
-        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-white border border-stone-200/80 shadow-sm p-4 flex items-center justify-center mb-6">
+        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-white p-4 flex items-center justify-center mb-6">
           <img
-            src={logo}
+            src="/logo.svg"
             alt="Lakshmi Broliers"
             className="w-full h-full object-contain"
           />
@@ -159,14 +143,7 @@ export default function App() {
         </div>
       </div>
 
-      {/* FOOTER: Grounded quality reassurance */}
-      <footer className="relative z-10 w-full max-w-sm flex items-center justify-center gap-6 text-[11px] font-medium text-stone-500 border-t border-stone-200/60 pt-4">
-        <span>Cut to Order</span>
-        <span>•</span>
-        <span>100% Halal</span>
-        <span>•</span>
-        <span>Direct Farm Supply</span>
-      </footer>
+
 
     </div>
   );
