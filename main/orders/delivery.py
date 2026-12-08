@@ -72,7 +72,7 @@ def city_level_destination(destination_address):
         # city-only addresses such as "12 Main Road, Chennai"), route to the
         # district/city itself rather than treating the street as a locality.
         street_fragment = bool(re.search(
-            r"\\d|\\b(road|rd|street|st|lane|ln|door|flat|house|plot|apartment|near)\\b",
+            r"\d|\b(road|rd|street|st|lane|ln|door|flat|house|plot|apartment|near)\b",
             locality,
             flags=re.I,
         ))
