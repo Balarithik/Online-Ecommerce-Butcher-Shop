@@ -610,3 +610,70 @@ class SuperuserBootstrapCommandTests(TestCase):
         self.assertFalse(
             get_user_model().objects.filter(username="initial-admin").exists()
         )
+
+from admin_dashboard.models import ExternalServiceControl, ExternalServiceEvent
+from admin_dashboard.service_control import ensure_service_controls, reserve_request, ServicePaused
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class ApiUsageControlTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser('api-admin', 'api-admin@example.com', 'test-password')
+        self.client.force_login(self.admin)
+        ensure_service_controls()
+
+    def test_api_control_center_lists_all_external_providers(self):
+        response = self.client.get(reverse('admin_api_control'))
+        self.assertEqual(response.status_code, 200)
+        for name in ('Google Maps Routes API', 'WhatsApp Cloud API', 'MSG91 SMS API', 'Cloudinary API', 'Resend Email API'):
+            self.assertContains(response, name)
+
+    def test_api_control_center_requires_superuser(self):
+        self.client.logout()
+        customer = get_user_model().objects.create_user('regular-api-user', password='test-password')
+        self.client.force_login(customer)
+        response = self.client.get(reverse('admin_api_control'))
+        self.assertEqual(response.status_code, 302)
+
+    def test_admin_can_disable_and_resume_provider(self):
+        response = self.client.post(reverse('admin_api_control'), {
+            'service': 'resend', 'action': 'save', 'monthly_free_limit': '3000',
+            'warning_percent': '70', 'pause_percent': '90',
+        })
+        control = ExternalServiceControl.objects.get(service='resend')
+        self.assertFalse(control.enabled)
+        self.client.post(reverse('admin_api_control'), {'service': 'resend', 'action': 'resume'})
+        control.refresh_from_db()
+        self.assertTrue(control.enabled)
+        self.assertFalse(control.paused_automatically)
+
+    def test_request_gate_counts_allowed_requests_and_blocks_at_threshold(self):
+        control = ExternalServiceControl.objects.get(service='google_maps')
+        control.monthly_free_limit = 2
+        control.pause_percent = 100
+        control.warning_percent = 70
+        control.save()
+        self.assertEqual(reserve_request('google_maps', 'unit_test_call'), 1)
+        with self.assertRaises(ServicePaused):
+            reserve_request('google_maps', 'second_test_call')
+        control.refresh_from_db()
+        self.assertTrue(control.paused_automatically)
+        self.assertEqual(control.usage_count, 1)
+        self.assertTrue(ExternalServiceEvent.objects.filter(service='google_maps', result='blocked').exists())
+
+    def test_disabled_service_blocks_outbound_requests(self):
+        control = ExternalServiceControl.objects.get(service='sms')
+        control.enabled = False
+        control.save()
+        with self.assertRaises(ServicePaused):
+            reserve_request('sms', 'test_sms')
+        self.assertTrue(ExternalServiceEvent.objects.filter(service='sms', result='blocked').exists())
+
+    @patch('admin_dashboard.views.requests.get')
+    def test_admin_can_run_non_message_whatsapp_connection_check(self, get):
+        get.return_value.raise_for_status.return_value = None
+        get.return_value.json.return_value = {'id': '12345', 'display_phone_number': 'test'}
+        with override_settings(WHATSAPP_CLOUD_ACCESS_TOKEN='test-token', WHATSAPP_PHONE_NUMBER_ID='12345', WHATSAPP_GRAPH_API_VERSION='v22.0'):
+            response = self.client.post(reverse('admin_api_service_test', args=['whatsapp']))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(ExternalServiceEvent.objects.filter(service='whatsapp', action='manual_connection_test', result='success').exists())
