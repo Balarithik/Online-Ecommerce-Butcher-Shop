@@ -42,7 +42,6 @@
     <input type="hidden" name="saved_address_id" id="saved_address_id" value="{{ selected_address.pk|default:'' }}">
     {% endif %}
     <input type="hidden" id="selected_slot_input" name="delivery_slot" value="Express Delivery (45-60 Mins)">
-    <input type="hidden" id="selected_cut_input" name="cut_preference" value="Curry Cut (Medium)">
 
     <!-- Left Column: Form Details (7 cols) -->
     <div class="lg:col-span-7 space-y-6">
@@ -267,14 +266,14 @@
         </div>
       </div>
 
-      <!-- SECTION 3: Delivery Slot & Butcher Cut Preference (Licious Feature) -->
+      <!-- SECTION 3: Delivery Slot -->
       <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 md:p-6 shadow-sm">
         <div class="flex items-center gap-2.5 text-primary mb-4 pb-3 border-b border-outline-variant/40">
           <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
             <span class="material-symbols-outlined text-[20px]">electric_moped</span>
           </div>
           <div>
-            <h2 class="font-bold text-base text-on-surface">3. Delivery Slot & Butcher Customization</h2>
+            <h2 class="font-bold text-base text-on-surface">3. Delivery Slot</h2>
             <p class="text-xs text-on-surface-variant">Your order is cut fresh and dispatched as soon as preparation is complete.</p>
           </div>
         </div>
@@ -304,36 +303,6 @@
               <span class="material-symbols-outlined text-primary text-[18px] slot-radio" style="font-variation-settings: 'FILL' 1;">radio_button_checked</span>
             </div>
 
-          </div>
-        </div>
-
-        <!-- Butchery Cut Preference -->
-        <div class="mb-4">
-          <label class="block text-xs font-semibold text-on-surface uppercase tracking-wider mb-2">
-            Butchery & Cut Style
-          </label>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cutSelector">
-            <button 
-              type="button" 
-              onclick="selectCut('Curry Cut (Medium)', this)" 
-              class="cut-btn active p-2 rounded-xl border-2 border-primary bg-primary/5 text-center text-xs font-semibold text-primary transition-all"
-            >
-              🥘 Curry Cut
-            </button>
-            <button 
-              type="button" 
-              onclick="selectCut('Biryani Cut (Large)', this)" 
-              class="cut-btn p-2 rounded-xl border border-outline-variant bg-surface-bright text-center text-xs font-semibold text-on-surface-variant hover:border-primary transition-all"
-            >
-              🍗 Biryani Cut
-            </button>
-            <button 
-              type="button" 
-              onclick="selectCut('Small Fry Cut', this)" 
-              class="cut-btn p-2 rounded-xl border border-outline-variant bg-surface-bright text-center text-xs font-semibold text-on-surface-variant hover:border-primary transition-all"
-            >
-              🔪 Small Pieces
-            </button>
           </div>
         </div>
 
@@ -452,9 +421,14 @@
             <span class="font-semibold text-on-surface" id="summary_subtotal">₹0.00</span>
           </div>
           <div class="flex justify-between text-on-surface-variant">
-            <span>Delivery Charge</span>
-            <span class="font-bold text-emerald-700">FREE</span>
+            <span>Delivery Distance</span>
+            <span class="font-semibold text-on-surface" id="delivery_distance_display">Enter address</span>
           </div>
+          <div class="flex justify-between text-on-surface-variant">
+            <span>Delivery Charge</span>
+            <span class="font-bold text-primary" id="delivery_charge_display">Pending</span>
+          </div>
+          <p id="delivery_quote_message" class="text-[11px] leading-relaxed text-on-surface-variant" role="status">Delivery charges are calculated from the shop to your address using Google Maps road distance.</p>
           <div class="flex justify-between text-on-surface-variant">
             <span>Food-Safe Packaging</span>
             <span class="font-bold text-emerald-700">FREE</span>
@@ -497,6 +471,10 @@
   const unitPrice = parseFloat("{{ product.display_price }}") || 0;
   let currentQty = parseFloat("{{ qty }}") || 1.0;
   let addressTag = "Home";
+  let latestDeliveryQuote = null;
+  let quoteTimer = null;
+  let quoteRequestId = 0;
+  let quoteReady = false;
 
   function updatePricing() {
     const total = (unitPrice * currentQty).toFixed(2);
@@ -505,7 +483,14 @@
     document.getElementById('summary_qty_label').textContent = currentQty.toFixed(2);
     document.getElementById('item_total_display').textContent = `₹${total}`;
     document.getElementById('summary_subtotal').textContent = `₹${total}`;
-    document.getElementById('summary_total').textContent = `₹${total}`;
+    if (latestDeliveryQuote && latestDeliveryQuote.status === 'quoted' && latestDeliveryQuote.delivery_charge !== null) {
+      const payable = (parseFloat(total) + Number(latestDeliveryQuote.delivery_charge)).toFixed(2);
+      document.getElementById('summary_total').textContent = '₹' + payable;
+    } else if (latestDeliveryQuote && latestDeliveryQuote.status === 'manual_review') {
+      document.getElementById('summary_total').textContent = 'To be confirmed';
+    } else {
+      document.getElementById('summary_total').textContent = 'Calculate delivery';
+    }
   }
 
   function adjustCheckoutQty(delta) {
@@ -514,6 +499,7 @@
     if (next > 50.0) next = 50.0;
     currentQty = parseFloat(next.toFixed(3));
     updatePricing();
+    scheduleDeliveryQuote();
   }
 
   function setAddressTag(tag, btn) {
@@ -538,6 +524,7 @@
     if (!house || !street) {
       document.getElementById('hidden_address').value = '';
       document.getElementById('address_preview_text').textContent = "Please enter your house/flat number and street name above.";
+      scheduleDeliveryQuote();
       return;
     }
 
@@ -550,6 +537,7 @@
     const fullStr = parts.join(', ');
     document.getElementById('hidden_address').value = fullStr;
     document.getElementById('address_preview_text').textContent = fullStr;
+    scheduleDeliveryQuote();
   }
 
   function selectSlot(slotText, card) {
@@ -579,16 +567,6 @@
     }
   }
 
-  function selectCut(cutName, btn) {
-    document.getElementById('selected_cut_input').value = cutName;
-    document.querySelectorAll('.cut-btn').forEach(b => {
-      b.classList.remove('border-primary', 'bg-primary/5', 'text-primary', 'border-2');
-      b.classList.add('border-outline-variant', 'bg-surface-bright', 'text-on-surface-variant', 'border');
-    });
-    btn.classList.add('border-primary', 'bg-primary/5', 'text-primary', 'border-2');
-    btn.classList.remove('border-outline-variant', 'bg-surface-bright', 'text-on-surface-variant', 'border');
-  }
-
   function useManualAddressOverride() {
     const override = document.getElementById('manual_address_override');
     const savedId = document.getElementById('saved_address_id');
@@ -598,6 +576,7 @@
       document.getElementById('hidden_address').value = value;
       savedId.value = '';
       document.getElementById('saved-address-preview').textContent = value;
+      scheduleDeliveryQuote();
     } else {
       syncSavedAddress();
     }
@@ -616,22 +595,95 @@
     document.getElementById('saved-recipient-name').textContent = option.dataset.name;
     document.getElementById('saved-recipient-mobile').textContent = `+91 ${option.dataset.mobile}`;
     document.getElementById('saved-address-preview').textContent = option.dataset.address;
+    scheduleDeliveryQuote();
   }
 
   document.getElementById('saved-address-select')?.addEventListener('change', syncSavedAddress);
+
+  function renderDeliveryQuote(data) {
+    latestDeliveryQuote = data;
+    document.getElementById('delivery_distance_display').textContent = data.distance_km + ' km';
+    document.getElementById('delivery_quote_message').textContent = data.message;
+    if (data.status === 'manual_review' || data.delivery_charge === null) {
+      document.getElementById('delivery_charge_display').textContent = 'To be confirmed';
+      document.getElementById('summary_total').textContent = 'To be confirmed';
+    } else {
+      document.getElementById('delivery_charge_display').textContent = Number(data.delivery_charge) === 0 ? 'FREE' : '₹' + Number(data.delivery_charge).toFixed(2);
+      const total = (Number(data.subtotal) + Number(data.delivery_charge)).toFixed(2);
+      document.getElementById('summary_total').textContent = '₹' + total;
+    }
+  }
+
+  async function fetchDeliveryQuote() {
+    const address = document.getElementById('hidden_address').value.trim();
+    if (address.length < 10) {
+      latestDeliveryQuote = null;
+      document.getElementById('delivery_distance_display').textContent = 'Enter address';
+      document.getElementById('delivery_charge_display').textContent = 'Pending';
+      document.getElementById('delivery_quote_message').textContent = 'Enter a complete delivery address to calculate the charge.';
+      updatePricing();
+      return false;
+    }
+    const requestId = ++quoteRequestId;
+    document.getElementById('delivery_quote_message').textContent = 'Calculating road distance…';
+    const csrfToken = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
+    try {
+      const response = await fetch('{{ delivery_quote_url }}', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({
+          address: address,
+          quantity: currentQty.toFixed(3),
+          product_id: document.querySelector('[name="product_id"]').value
+        })
+      });
+      const data = await response.json();
+      if (requestId !== quoteRequestId) return false;
+      if (!response.ok) throw new Error(data.error || 'Unable to calculate delivery.');
+      renderDeliveryQuote(data);
+      return true;
+    } catch (error) {
+      if (requestId !== quoteRequestId) return false;
+      latestDeliveryQuote = null;
+      document.getElementById('delivery_distance_display').textContent = 'Unavailable';
+      document.getElementById('delivery_charge_display').textContent = 'Try again';
+      document.getElementById('delivery_quote_message').textContent = error.message;
+      document.getElementById('summary_total').textContent = 'Awaiting delivery quote';
+      return false;
+    }
+  }
+
+  function scheduleDeliveryQuote() {
+    clearTimeout(quoteTimer);
+    latestDeliveryQuote = null;
+    quoteReady = false;
+    quoteTimer = setTimeout(fetchDeliveryQuote, 650);
+  }
 
   // Preload the selected saved address or a previous manually entered address.
   document.addEventListener('DOMContentLoaded', () => {
     updatePricing();
     if (document.getElementById('saved-address-select')) {
       syncSavedAddress();
-      return;
+    } else {
+      syncFullAddress();
     }
-    syncFullAddress();
   });
 
   // Validation on form submission
-  document.getElementById('checkoutForm').addEventListener('submit', (e) => {
+  document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+    if (!quoteReady && !latestDeliveryQuote) {
+      e.preventDefault();
+      const quoted = await fetchDeliveryQuote();
+      if (quoted) {
+        quoteReady = true;
+        document.getElementById('checkoutForm').requestSubmit();
+      } else {
+        alert('Please confirm your delivery address so we can calculate the delivery charge.');
+      }
+      return;
+    }
     const savedAddressSelect = document.getElementById('saved-address-select');
     if (savedAddressSelect && !document.getElementById('manual_address_override')?.value.trim()) {
       syncSavedAddress();
