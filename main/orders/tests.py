@@ -11,7 +11,7 @@ from orders.models import Cart, CartItem, Order
 from orders.forms import OrderForm
 from orders.notifications import enqueue_order_event, deliver_notification
 from orders.models import NotificationDelivery, DeliveryPricingConfig, DeliveryRateSlab
-from orders.delivery import calculate_delivery_quote
+from orders.delivery import calculate_delivery_quote, city_level_destination, get_google_road_distance_km
 from home.models import CustomerAddress
 from decimal import Decimal
 
@@ -51,6 +51,44 @@ class OrderTestCase(TestCase):
         )
         self.delivery_quote_patcher.start()
         self.addCleanup(self.delivery_quote_patcher.stop)
+
+    def test_delivery_destination_uses_locality_and_city_not_house_address(self):
+        address = "12/4, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India"
+        self.assertEqual(city_level_destination(address), "Uchipuli, Ramanathapuram, Tamil Nadu, India")
+
+    def test_delivery_destination_strips_pincode_and_landmark(self):
+        address = "Flat 2B, Main Road, Near Bus Stand, Uchipuli, Ramanathapuram 623534"
+        self.assertEqual(city_level_destination(address), "Uchipuli, Ramanathapuram, India")
+
+    @override_settings(GOOGLE_MAPS_API_KEY="test-routes-key", DELIVERY_SHOP_ADDRESS="Lakshmi Broliers, Uchipuli, Ramanathapuram, Tamil Nadu, India")
+    @patch("orders.delivery.record_result")
+    @patch("orders.delivery.reserve_request")
+    @patch("orders.delivery.requests.post")
+    def test_google_routes_receives_city_level_destination(self, mocked_post, mocked_reserve, mocked_record):
+        cache.clear()
+        mocked_post.return_value.json.return_value = {"routes": [{"distanceMeters": 4200}]}
+        mocked_post.return_value.raise_for_status.return_value = None
+        try:
+            distance = get_google_road_distance_km(
+                "12/4, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India"
+            )
+            self.assertEqual(distance, Decimal("4.20"))
+            payload = mocked_post.call_args.kwargs["json"]
+            self.assertEqual(payload["destination"]["address"], "Uchipuli, Ramanathapuram, Tamil Nadu, India")
+        finally:
+            cache.clear()
+
+    def test_checkout_enables_sms_updates_by_default_and_email_is_automatic(self):
+        CustomerAddress.objects.create(
+            user=self.normal_user, label="Home", recipient_name="Normal",
+            mobile="9876543210", address="12/4, Main Road, Uchipuli, Ramanathapuram",
+            is_default=True,
+        )
+        self.client.force_login(self.normal_user)
+        response = self.client.get(reverse("Checkout_direct", args=[self.product.id, "1"]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="sms_opt_in" value="yes" checked')
+        self.assertContains(response, "automatically sent to your account email")
 
     def test_order_form_valid(self):
         # Test OrderForm validation
