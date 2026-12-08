@@ -2,21 +2,21 @@
 {% block title %}Sign In - Lakshmi Broliers{% endblock %}
 
 {% block content %}
-<main class="min-h-[75vh] flex items-center justify-center px-margin-mobile md:px-margin-desktop py-xl relative">
+<main class="customer-login-page relative flex min-h-[75vh] w-full min-w-0 max-w-full items-center justify-center overflow-x-clip px-4 py-8 sm:px-6 md:px-8 md:py-10 box-border">
   <!-- Soft Crimson Radial Background Glow -->
-  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
+  <div aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[min(500px,100vw)] w-[min(500px,100vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-3xl"></div>
 
-  <div class="max-w-md w-full">
+  <div class="relative z-10 mx-auto w-full min-w-0 max-w-md">
     <!-- Card Container -->
-    <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 md:p-8 backdrop-blur-sm">
+    <div class="box-border w-full min-w-0 rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-sm sm:p-6 md:p-8">
       
       <!-- Top Brand Accent -->
-      <div class="flex items-center justify-between mb-6">
+      <div class="mb-6 flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div class="inline-flex items-center gap-2 bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-semibold tracking-wide uppercase">
           <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
           Fresh Cuts Daily
         </div>
-        <span class="text-xs text-on-surface-variant font-medium flex items-center gap-1">
+        <span class="flex min-w-0 items-center gap-1 text-xs font-medium text-on-surface-variant">
           Fresh • Tender • Healthy
         </span>
       </div>
@@ -24,15 +24,15 @@
       <!-- Heading -->
       <div class="mb-6">
         <h1 class="text-2xl md:text-3xl font-bold text-on-surface tracking-tight mb-1">Welcome back</h1>
-        <p class="text-sm text-on-surface-variant">Sign in to track your orders and enjoy fast 1-click checkout.</p>
+        <p class="text-sm leading-relaxed text-on-surface-variant">Sign in to track your orders and enjoy fast 1-click checkout.</p>
       </div>
 
       <!-- Sign in to Order Highlight Banner -->
-      <div class="mb-6 p-3 bg-surface-container-low rounded-xl border border-outline-variant/40 flex items-center gap-3">
+      <div class="mb-6 flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-3">
         <div class="w-10 h-10 rounded-lg bg-primary-container/10 text-primary flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-[22px]">lock_person</span>
         </div>
-        <div class="text-xs">
+        <div class="min-w-0 text-xs">
           <p class="font-semibold text-on-surface">Sign In Required to Order</p>
           <p class="text-on-surface-variant">Please sign in or create an account to place orders and track deliveries.</p>
         </div>
@@ -65,7 +65,7 @@
               autofocus 
               placeholder="Enter your registered username"
               value="{{ form.username.value|default:'' }}"
-              class="w-full pl-11 pr-4 py-3 rounded-xl border border-outline-variant bg-surface-bright font-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+              class="box-border block w-full min-w-0 max-w-full rounded-xl border border-outline-variant bg-surface-bright py-3 pl-11 pr-4 font-body-md text-on-surface placeholder:text-on-surface-variant/50 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
         </div>
@@ -85,7 +85,7 @@
               type="password" 
               required 
               placeholder="Enter your password"
-              class="w-full pl-11 pr-11 py-3 rounded-xl border border-outline-variant bg-surface-bright font-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+              class="box-border block w-full min-w-0 max-w-full rounded-xl border border-outline-variant bg-surface-bright py-3 pl-11 pr-11 font-body-md text-on-surface placeholder:text-on-surface-variant/50 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <button 
               type="button" 
@@ -120,7 +120,7 @@
       </div>
 
       <!-- Switch to Sign Up -->
-      <p class="mt-6 text-center text-sm text-on-surface-variant">
+      <p class="mt-6 break-words text-center text-sm text-on-surface-variant">
         New to Lakshmi Broliers? 
         <a href="{% url 'customer_signup' %}{% if next %}?next={{ next }}{% endif %}" class="text-primary font-semibold hover:underline">
           Create an Account
