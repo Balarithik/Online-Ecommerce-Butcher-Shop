@@ -68,9 +68,15 @@ def city_level_destination(destination_address):
     if district_index is not None and district_index > 0:
         locality = parts[district_index - 1]
         district = parts[district_index]
-        # If the address contains house/street/locality/district, the locality
-        # is the final component immediately before the district.
-        destination_parts = [locality, district]
+        # If the preceding component is a house/street fragment (common for
+        # city-only addresses such as "12 Main Road, Chennai"), route to the
+        # district/city itself rather than treating the street as a locality.
+        street_fragment = bool(re.search(
+            r"\\d|\\b(road|rd|street|st|lane|ln|door|flat|house|plot|apartment|near)\\b",
+            locality,
+            flags=re.I,
+        ))
+        destination_parts = [district] if street_fragment else [locality, district]
     elif district_index == 0:
         destination_parts = [parts[0]]
     else:
