@@ -54,7 +54,7 @@
           </div>
           <div>
             <h2 class="font-bold text-base text-on-surface">1. Contact Information</h2>
-            <p class="text-xs text-on-surface-variant">Order updates are sent by email. You can also opt in to WhatsApp updates below.</p>
+            <p class="text-xs text-on-surface-variant">Choose how you want to receive transactional order updates.</p>
           </div>
         </div>
 
@@ -122,15 +122,22 @@
 
       <div class="mt-4 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
         <label class="flex items-start gap-3 text-sm text-on-surface">
-          <input type="checkbox" name="whatsapp_opt_in" value="yes" class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
-          <span><strong>Send me order updates on WhatsApp</strong><br><span class="text-xs text-on-surface-variant">I agree to receive transactional updates about this order from Lakshmi Broliers. I can opt out at any time.</span></span>
+          <input type="checkbox" name="email_opt_in" value="yes" checked class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
+          <span><strong>Email order updates</strong><br><span class="text-xs text-on-surface-variant">Enabled by default for order confirmation and delivery-status updates. Uncheck to opt out.</span></span>
         </label>
       </div>
 
       <div class="mt-3 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
         <label class="flex items-start gap-3 text-sm text-on-surface">
-          <input type="checkbox" name="sms_opt_in" value="yes" class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
-          <span><strong>Send me order updates by SMS</strong><br><span class="text-xs text-on-surface-variant">I agree to receive transactional SMS updates about this order from Lakshmi Broliers. Standard operator charges may apply.</span></span>
+          <input type="checkbox" name="sms_opt_in" value="yes" checked class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
+          <span><strong>SMS order updates</strong><br><span class="text-xs text-on-surface-variant">Enabled by default for transactional order and delivery updates. Uncheck to opt out. Standard operator charges may apply.</span></span>
+        </label>
+      </div>
+
+      <div class="mt-3 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
+        <label class="flex items-start gap-3 text-sm text-on-surface">
+          <input type="checkbox" name="whatsapp_opt_in" value="yes" class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
+          <span><strong>Send me order updates on WhatsApp</strong><br><span class="text-xs text-on-surface-variant">Optional transactional updates. You can opt out at any time.</span></span>
         </label>
       </div>
 
@@ -428,7 +435,7 @@
             <span>Delivery Charge</span>
             <span class="font-bold text-primary" id="delivery_charge_display">Pending</span>
           </div>
-          <p id="delivery_quote_message" class="text-[11px] leading-relaxed text-on-surface-variant" role="status">Delivery charges are calculated from the shop to your address using Google Maps road distance.</p>
+          <p id="delivery_quote_message" class="text-[11px] leading-relaxed text-on-surface-variant" role="status">Delivery charges use Google Maps road distance to your delivery locality/city. Your complete saved address is retained for delivery.</p>
           <div class="flex justify-between text-on-surface-variant">
             <span>Food-Safe Packaging</span>
             <span class="font-bold text-emerald-700">FREE</span>
@@ -681,7 +688,7 @@
         quoteReady = true;
         document.getElementById('checkoutForm').requestSubmit();
       } else {
-        alert('Please confirm your delivery address so we can calculate the delivery charge.');
+        document.getElementById('delivery_quote_message')?.scrollIntoView({behavior: 'smooth', block: 'center'});
       }
       return;
     }
