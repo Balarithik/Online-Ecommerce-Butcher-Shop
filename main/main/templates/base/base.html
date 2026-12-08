@@ -159,8 +159,16 @@
     <div
       class="max-w-[1280px] mx-auto px-margin-mobile md:px-margin-desktop h-16 md:h-20 flex items-center justify-between gap-4">
 
+      <!-- Mobile menu button integrated into the header -->
+      <button id="mobileSideNavToggle" type="button" aria-label="Open navigation menu"
+        aria-controls="mobileSideNav" aria-expanded="false"
+        onclick="toggleMobileSideNav(true)"
+        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        <span class="material-symbols-outlined text-[24px]">menu</span>
+      </button>
+
       <!-- Brand Logo & Delivery Pin -->
-      <div class="flex items-center gap-6">
+      <div class="flex min-w-0 items-center gap-3 sm:gap-6">
         <a href="{% url 'home' %}" class="flex items-center gap-2.5 group">
           <img src="{% static 'icons/lakshmi-mark.svg' %}" alt="Lakshmi Broliers"
             class="w-11 h-11 rounded-xl object-contain shadow-sm group-hover:scale-105 transition-transform" />
@@ -458,13 +466,6 @@
   </footer>
 
   <!-- Mobile Side Navigation: closed by default, overlays without shifting page content -->
-  <button id="mobileSideNavToggle" type="button" aria-label="Open navigation menu"
-    aria-controls="mobileSideNav" aria-expanded="false"
-    onclick="toggleMobileSideNav(true)"
-    class="fixed left-3 top-1/2 z-40 -translate-y-1/2 rounded-full bg-primary p-3 text-white shadow-xl md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-    <span class="material-symbols-outlined text-[24px]">menu</span>
-  </button>
-
   <div id="mobileSideNavBackdrop" aria-hidden="true"
     onclick="toggleMobileSideNav(false)"
     class="pointer-events-none fixed inset-0 z-40 bg-black/40 opacity-0 transition-opacity duration-200 md:hidden"></div>
