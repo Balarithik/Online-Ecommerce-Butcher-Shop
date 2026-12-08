@@ -11,7 +11,7 @@ from orders.models import Cart, CartItem, Order
 from orders.forms import OrderForm
 from orders.notifications import enqueue_order_event, deliver_notification
 from orders.models import NotificationDelivery, DeliveryPricingConfig, DeliveryRateSlab
-from orders.delivery import calculate_delivery_quote
+from orders.delivery import calculate_delivery_quote, city_level_destination
 from home.models import CustomerAddress
 from decimal import Decimal
 
@@ -315,11 +315,27 @@ class OrderTestCase(TestCase):
         )
         self.assertEqual(status_delivery.status, 'pending')
 
+    def test_checkout_defaults_email_and_sms_notifications_to_enabled(self):
+        self.client.force_login(self.normal_user)
+        response = self.client.get(reverse('Checkout_direct', args=[self.product.id, '1']))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="email_opt_in" value="yes" checked')
+        self.assertContains(response, 'name="sms_opt_in" value="yes" checked')
+
+    def test_notification_enqueue_honors_email_and_sms_opt_out(self):
+        order = Order.objects.create(
+            user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
+            name='Test User', mobile='9876543210', location='1 Test Street',
+            quantity='1', price='200.00', email_opt_in=False, sms_opt_in=False,
+        )
+        enqueue_order_event(order, 'order_placed')
+        self.assertFalse(NotificationDelivery.objects.filter(order=order).exists())
+
     def test_notification_enqueue_is_idempotent_and_respects_whatsapp_consent(self):
         order = Order.objects.create(
             user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
             name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00', whatsapp_opt_in=False,
+            quantity='1', price='200.00', whatsapp_opt_in=False, sms_opt_in=False,
         )
         first = enqueue_order_event(order, 'order_placed')
         second = enqueue_order_event(order, 'order_placed')
@@ -567,6 +583,12 @@ class DeliveryPricingServiceTests(TestCase):
     def tearDown(self):
         cache.clear()
 
+    def test_city_level_destination_uses_locality_and_district_not_house_address(self):
+        self.assertEqual(
+            city_level_destination("12/4 Main Road, Near Bus Stand, Uchipuli, Ramanathapuram 623534"),
+            "Uchipuli, Ramanathapuram, Tamil Nadu, India",
+        )
+
     @patch("orders.delivery.requests.post")
     def test_google_routes_distance_is_cached_and_uses_minimal_field_mask(self, post):
         response = post.return_value
@@ -574,7 +596,7 @@ class DeliveryPricingServiceTests(TestCase):
         response.raise_for_status.return_value = None
 
         first = calculate_delivery_quote("12/4 Main Road, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
-        second = calculate_delivery_quote("12/4 Main Road, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
+        second = calculate_delivery_quote("99 Market Street, Near Temple, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
 
         self.assertEqual(first["distance_km"], Decimal("1.50"))
         self.assertEqual(first["delivery_charge"], Decimal("20.00"))
@@ -582,6 +604,7 @@ class DeliveryPricingServiceTests(TestCase):
         self.assertEqual(post.call_count, 1)
         self.assertEqual(post.call_args.kwargs["headers"]["X-Goog-FieldMask"], "routes.distanceMeters")
         self.assertEqual(post.call_args.kwargs["json"]["travelMode"], "DRIVE")
+        self.assertEqual(post.call_args.kwargs["json"]["destination"]["address"], "Uchipuli, Ramanathapuram, Tamil Nadu, India")
 
     @patch("orders.delivery.requests.post")
     def test_distance_slab_boundary_uses_next_slab_after_two_km(self, post):
