@@ -8,6 +8,11 @@ import django.db.models.expressions
 def create_default_delivery_slabs(apps, schema_editor):
     DeliveryPricingConfig = apps.get_model("orders", "DeliveryPricingConfig")
     DeliveryPricingConfig.objects.get_or_create(pk=1)
+    # Historical orders were previously charged no delivery fee.
+    Order = apps.get_model("orders", "Order")
+    Order.objects.filter(delivery_charge__isnull=True).update(
+        delivery_charge=Decimal("0.00"), delivery_pricing_status="quoted"
+    )
     DeliveryRateSlab = apps.get_model("orders", "DeliveryRateSlab")
     slabs = [
         (Decimal("0.00"), Decimal("2.00"), Decimal("20.00")),
