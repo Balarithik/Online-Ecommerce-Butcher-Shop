@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 from decimal import Decimal, ROUND_CEILING
 
 import requests
@@ -14,9 +15,70 @@ logger = logging.getLogger(__name__)
 ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 ROUTE_CACHE_SECONDS = 60 * 60 * 24
 
+# Tamil Nadu district names help distinguish a locality from its district in
+# a customer-entered/saved address. Google receives only the locality/city.
+TAMIL_NADU_DISTRICTS = {
+    "ariyalur", "chengalpattu", "chennai", "coimbatore", "cuddalore",
+    "dharmapuri", "dindigul", "erode", "kallakurichi", "kanchipuram",
+    "kanniyakumari", "karur", "krishnagiri", "madurai", "mayiladuthurai",
+    "nagapattinam", "namakkal", "nilgiris", "perambalur", "pudukkottai",
+    "ramanathapuram", "ranipet", " salem", "sivaganga", "tenkasi",
+    " thanjavur", "theni", "thoothukudi", "tiruchirappalli",
+    "tirunelveli", "tirupathur", "tiruppur", "tiruvallur",
+    "tiruvannamalai", "tiruvarur", "vellore", "viluppuram", "virudhunagar",
+}
+GENERIC_ADDRESS_PARTS = {
+    "india", "tamil nadu", "tn", "home", "work", "other",
+    "near", "landmark", "pin", "pincode",
+}
+
 
 class DeliveryQuoteError(Exception):
     """Raised when a trustworthy Google road-distance quote cannot be obtained."""
+
+
+def city_level_destination(destination_address):
+    """Reduce a saved street address to its locality/city for route pricing.
+
+    The original full address remains on the order for the delivery partner.
+    This normalized value is used only for distance estimation.
+    """
+    raw_parts = [part.strip() for part in str(destination_address or "").split(",")]
+    parts = []
+    for raw in raw_parts:
+        part = re.sub(r"\b(?:pin(?:code)?|postal\s*code)\s*[:#-]?\s*\d{6}\b", "", raw, flags=re.I)
+        part = re.sub(r"\b\d{6}\b", "", part).strip(" -#")
+        normalized = " ".join(part.casefold().split())
+        if not normalized or normalized in GENERIC_ADDRESS_PARTS:
+            continue
+        if normalized in {"tamil nadu", "india"}:
+            continue
+        parts.append(part)
+
+    if not parts:
+        raise DeliveryQuoteError("We couldn't identify the delivery city from your saved address. Please update the address.")
+
+    normalized_parts = [" ".join(part.casefold().split()) for part in parts]
+    district_index = next(
+        (index for index in range(len(normalized_parts) - 1, -1, -1)
+         if normalized_parts[index] in TAMIL_NADU_DISTRICTS),
+        None,
+    )
+
+    if district_index is not None and district_index > 0:
+        locality = parts[district_index - 1]
+        district = parts[district_index]
+        # If the address contains house/street/locality/district, the locality
+        # is the final component immediately before the district.
+        destination_parts = [locality, district]
+    elif district_index == 0:
+        destination_parts = [parts[0]]
+    else:
+        # Without a recognized district, the last comma-separated component
+        # is the best city/locality candidate (e.g. "... , Madurai").
+        destination_parts = [parts[-1]]
+
+    return ", ".join(destination_parts + ["Tamil Nadu", "India"])
 
 
 def get_google_road_distance_km(destination_address):
@@ -27,8 +89,9 @@ def get_google_road_distance_km(destination_address):
     if not origin_address:
         raise DeliveryQuoteError("The shop delivery origin is not configured.")
 
-    normalized = " ".join(destination_address.casefold().split())
-    cache_key = "delivery-route-km:" + hashlib.sha256(
+    city_destination = city_level_destination(destination_address)
+    normalized = " ".join(city_destination.casefold().split())
+    cache_key = "delivery-route-city-km:" + hashlib.sha256(
         f"{origin_address.casefold()}|{normalized}".encode("utf-8")
     ).hexdigest()
     cached_distance = cache.get(cache_key)
@@ -37,15 +100,17 @@ def get_google_road_distance_km(destination_address):
 
     payload = {
         "origin": {"address": origin_address},
-        "destination": {"address": destination_address},
+        "destination": {"address": city_destination},
         "travelMode": "DRIVE",
         "routingPreference": "TRAFFIC_UNAWARE",
         "regionCode": "IN",
         "languageCode": "en-IN",
         "units": "METRIC",
     }
+    reserved = False
     try:
-        reserve_request('google_maps', 'compute_routes', essential=False)
+        reserve_request("google_maps", "compute_routes", essential=False)
+        reserved = True
         response = requests.post(
             ROUTES_URL,
             json=payload,
@@ -58,18 +123,23 @@ def get_google_road_distance_km(destination_address):
         )
         response.raise_for_status()
         data = response.json()
-        record_result('google_maps', 'compute_routes', True)
     except ServicePaused as exc:
         raise DeliveryQuoteError("Delivery distance service is temporarily paused. Please contact the shop.") from exc
     except (requests.RequestException, ValueError) as exc:
-        record_result('google_maps', 'compute_routes', False, str(exc)[:255])
+        if reserved:
+            record_result("google_maps", "compute_routes", False, str(exc)[:255])
         logger.warning("Google Routes API request failed: %s", exc)
-        raise DeliveryQuoteError("We couldn't calculate the road distance. Please try again.") from exc
+        raise DeliveryQuoteError("We couldn't calculate the delivery-city distance. Please try again.") from exc
 
     routes = data.get("routes") or []
     if not routes or not isinstance(routes[0].get("distanceMeters"), (int, float)):
+        if reserved:
+            record_result("google_maps", "compute_routes", False, "No route returned for city-level destination")
         logger.warning("Google Routes API returned no usable route: %s", data.get("error", data))
-        raise DeliveryQuoteError("We couldn't find a drivable route to this address. Please check the address.")
+        raise DeliveryQuoteError("We couldn't find a drivable route to this delivery city. Please contact the shop.")
+
+    if reserved:
+        record_result("google_maps", "compute_routes", True)
 
     distance_km = (Decimal(str(routes[0]["distanceMeters"])) / Decimal("1000")).quantize(
         Decimal("0.01"), rounding=ROUND_CEILING
@@ -91,7 +161,7 @@ def calculate_delivery_quote(destination_address, order_subtotal):
                 f"Delivery is beyond the standard {config.manual_review_distance_km} km service radius. "
                 "The shop must confirm availability and delivery fee."
             ),
-            "message": "This address is beyond the standard delivery area. The shop will confirm delivery availability and charges.",
+            "message": "This delivery locality is beyond the standard service area. The shop will confirm availability and charges.",
         }
 
     subtotal = Decimal(str(order_subtotal)).quantize(Decimal("0.01"))
@@ -117,7 +187,7 @@ def calculate_delivery_quote(destination_address, order_subtotal):
             "delivery_charge": None,
             "status": "manual_review",
             "review_note": "No automatic delivery rate is configured for this distance; shop confirmation is required.",
-            "message": "Your address needs a delivery-fee confirmation from the shop before dispatch.",
+            "message": "Your delivery locality needs a delivery-fee confirmation from the shop.",
         }
 
     return {
@@ -125,5 +195,5 @@ def calculate_delivery_quote(destination_address, order_subtotal):
         "delivery_charge": slab.delivery_charge.quantize(Decimal("0.01")),
         "status": "quoted",
         "review_note": "",
-        "message": "Delivery charge calculated from Google Maps road distance.",
+        "message": "Delivery charge calculated using Google Maps road distance to your locality.",
     }
