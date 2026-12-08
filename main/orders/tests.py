@@ -604,7 +604,7 @@ class DeliveryPricingServiceTests(TestCase):
 
         self.assertEqual(quote["status"], "manual_review")
         self.assertIsNone(quote["delivery_charge"])
-        self.assertIn("no automatic rate", quote["review_note"])
+        self.assertIn("No automatic delivery rate", quote["review_note"])
 
     @patch("orders.delivery.requests.post")
     def test_distance_beyond_twenty_km_is_flagged_outside_standard_delivery_radius(self, post):
