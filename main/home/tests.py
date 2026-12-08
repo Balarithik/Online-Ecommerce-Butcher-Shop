@@ -282,12 +282,12 @@ class CustomerFeedbackTests(TestCase):
         self.assertRedirects(response, reverse("home"))
         self.assertFalse(CustomerFeedback.objects.exists())
 
-    def test_testing_banner_contains_feedback_form(self):
+    def test_testing_banner_is_removed_from_public_pages(self):
         response = self.client.get(reverse("home"))
-        self.assertContains(response, "Currently in Testing")
-        self.assertContains(response, reverse("submit_feedback"))
-        self.assertContains(response, 'name="message"')
-        self.assertContains(response, "Share feedback")
+        self.assertNotContains(response, "Currently in Testing")
+        self.assertNotContains(response, "Testing Model")
+        self.assertNotContains(response, "Share feedback")
+        self.assertNotContains(response, reverse("submit_feedback"))
 
     def test_shop_address_is_consistent_and_public_pages_have_no_flicker_classes(self):
         home = self.client.get(reverse("home"))
