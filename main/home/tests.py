@@ -238,6 +238,62 @@ class HomeProductNavigationTests(TestCase):
 
 
 class CustomerFeedbackTests(TestCase):
+    def test_about_page_displays_customer_feedback_form(self):
+        response = self.client.get(reverse("aboutus"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="about-feedback"')
+        self.assertContains(response, 'action="/feedback/"')
+        self.assertContains(response, "Help us serve you better")
+
+    def test_order_confirmation_displays_ordering_feedback_form(self):
+        user = User.objects.create_user("order-feedback-customer", password="Strong-password-123!")
+        order = Order.objects.create(
+            user=user,
+            product_name="Fresh Chicken",
+            product_id=1,
+            name="Order Feedback Customer",
+            mobile="9876543210",
+            location="12 Main Road, Uchipuli",
+            quantity="1",
+            price="240.00",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("order_confirmation", args=[order.order_id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="order-feedback"')
+        self.assertContains(response, "How was your ordering experience?")
+        self.assertContains(response, 'name="category"')
+        self.assertContains(response, 'name="rating"')
+
+    def test_feedback_submission_returns_to_order_confirmation(self):
+        user = User.objects.create_user("feedback-return-customer", password="Strong-password-123!")
+        order = Order.objects.create(
+            user=user,
+            product_name="Fresh Chicken",
+            product_id=1,
+            name="Feedback Return Customer",
+            mobile="9876543210",
+            location="12 Main Road, Uchipuli",
+            quantity="1",
+            price="240.00",
+        )
+        self.client.force_login(user)
+        target = reverse("order_confirmation", args=[order.order_id])
+
+        response = self.client.post(reverse("submit_feedback"), {
+            "category": "ordering",
+            "rating": "5",
+            "message": "The ordering process was simple.",
+            "next": target,
+        })
+
+        self.assertRedirects(response, target)
+        feedback = CustomerFeedback.objects.get()
+        self.assertEqual(feedback.user, user)
+        self.assertEqual(feedback.category, "ordering")
+
     def test_anonymous_customer_can_submit_feedback(self):
         response = self.client.post(reverse("submit_feedback"), {
             "category": "ordering",
