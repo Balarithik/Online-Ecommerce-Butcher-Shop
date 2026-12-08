@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from .models import DeliveryPricingConfig, DeliveryRateSlab
-from admin_dashboard.service_control import reserve_request, record_result
+from admin_dashboard.service_control import reserve_request, record_result, ServicePaused
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,8 @@ def get_google_road_distance_km(destination_address):
         response.raise_for_status()
         data = response.json()
         record_result('google_maps', 'compute_routes', True)
+    except ServicePaused as exc:
+        raise DeliveryQuoteError("Delivery distance service is temporarily paused. Please contact the shop.") from exc
     except (requests.RequestException, ValueError) as exc:
         record_result('google_maps', 'compute_routes', False, str(exc)[:255])
         logger.warning("Google Routes API request failed: %s", exc)
