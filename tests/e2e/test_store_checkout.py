@@ -19,9 +19,8 @@ def main():
         assert "Railway station road, Uchipuli" in home_text
         assert "Ramanathapuram 623534" in home_text
         assert page.locator("[class*='animate-pulse'], [class*='animate-ping'], [class*='animate-bounce'], [class*='animate-spin']").count() == 0, "Flicker animation classes remain on the home page"
-        page.get_by_text("Share feedback").click()
-        expect(page.locator("#feedback-message")).to_be_visible()
-        expect(page.locator("#feedback-category")).to_be_visible()
+        expect(page.get_by_text("Share feedback")).to_have_count(0)
+        expect(page.locator("#feedback-message")).to_have_count(0)
 
         response = page.goto(f"{BASE_URL}/products/selected_product/98765/")
         assert response and response.status == 200, "Product detail page did not load"
