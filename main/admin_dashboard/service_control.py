@@ -61,6 +61,7 @@ def reserve_request(service, action, *, essential=False):
             control.usage_period = today.replace(day=1)
             control.paused_automatically = False
             control.pause_reason = ""
+            control.last_alert_level = 0
         if not control.enabled or (control.paused_automatically and not (essential and control.allow_essential)):
             ExternalServiceEvent.objects.create(
                 service=service, action=action, result="blocked", essential=essential,
