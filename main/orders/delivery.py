@@ -1,6 +1,6 @@
 import hashlib
 import logging
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING
 
 import requests
 from django.conf import settings
@@ -66,7 +66,7 @@ def get_google_road_distance_km(destination_address):
         raise DeliveryQuoteError("We couldn't find a drivable route to this address. Please check the address.")
 
     distance_km = (Decimal(str(routes[0]["distanceMeters"])) / Decimal("1000")).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
+        Decimal("0.01"), rounding=ROUND_CEILING
     )
     cache.set(cache_key, str(distance_km), ROUTE_CACHE_SECONDS)
     return distance_km
