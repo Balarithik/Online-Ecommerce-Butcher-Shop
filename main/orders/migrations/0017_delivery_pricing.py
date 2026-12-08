@@ -6,6 +6,8 @@ import django.db.models.expressions
 
 
 def create_default_delivery_slabs(apps, schema_editor):
+    DeliveryPricingConfig = apps.get_model("orders", "DeliveryPricingConfig")
+    DeliveryPricingConfig.objects.get_or_create(pk=1)
     DeliveryRateSlab = apps.get_model("orders", "DeliveryRateSlab")
     slabs = [
         (Decimal("0.00"), Decimal("2.00"), Decimal("20.00")),
