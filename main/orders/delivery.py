@@ -88,17 +88,6 @@ def calculate_delivery_quote(destination_address, order_subtotal):
             "message": "This address is beyond the standard delivery area. The shop will confirm delivery availability and charges.",
         }
 
-    # The approved automatic rate card ends at 12 km. The 12–20 km band has
-    # deliberately not been assigned a price; it must be confirmed by staff.
-    if distance_km > Decimal("12.00"):
-        return {
-            "distance_km": distance_km,
-            "delivery_charge": None,
-            "status": "manual_review",
-            "review_note": "Distance is between 12 km and the configured service-radius limit; no automatic rate is configured.",
-            "message": "Your address needs a delivery-fee confirmation from the shop before dispatch.",
-        }
-
     subtotal = Decimal(str(order_subtotal)).quantize(Decimal("0.01"))
     if config.free_delivery_enabled and subtotal >= config.free_delivery_minimum_order:
         return {
@@ -117,7 +106,13 @@ def calculate_delivery_quote(destination_address, order_subtotal):
             break
 
     if slab is None:
-        raise DeliveryQuoteError("No delivery rate is configured for this distance. Please contact the shop.")
+        return {
+            "distance_km": distance_km,
+            "delivery_charge": None,
+            "status": "manual_review",
+            "review_note": "No automatic delivery rate is configured for this distance; shop confirmation is required.",
+            "message": "Your address needs a delivery-fee confirmation from the shop before dispatch.",
+        }
 
     return {
         "distance_km": distance_km,
