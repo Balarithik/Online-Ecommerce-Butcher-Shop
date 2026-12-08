@@ -51,8 +51,9 @@ class Order(models.Model):
     cut_preference = models.CharField(max_length=100, default='Curry Cut (Medium)', null=True, blank=True)
     payment_method = models.CharField(max_length=50, default='Cash on Delivery')
     status = models.CharField(max_length=30, choices=status_choices, default='pending')
+    email_opt_in = models.BooleanField(default=True)
     whatsapp_opt_in = models.BooleanField(default=False)
-    sms_opt_in = models.BooleanField(default=False)
+    sms_opt_in = models.BooleanField(default=True)
     # A checkout form submits this opaque value so a refresh/double-click cannot
     # turn one purchase into multiple order rows.
     placement_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
