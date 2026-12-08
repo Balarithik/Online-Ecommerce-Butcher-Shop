@@ -18,7 +18,9 @@ BACKOFF_MINUTES = (1, 5, 15, 60, 180, 360)
 
 def enqueue_order_event(order, event):
     """Create one delivery per eligible channel; DB uniqueness makes this idempotent."""
-    channels = ["email"]
+    channels = []
+    if order.email_opt_in:
+        channels.append("email")
     if order.whatsapp_opt_in:
         channels.append("whatsapp")
     if order.sms_opt_in:
