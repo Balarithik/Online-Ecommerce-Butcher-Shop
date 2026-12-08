@@ -25,6 +25,8 @@ Copy repo-root `.env.example` to `main/.env` (never commit `.env`).
 | `CSRF_TRUSTED_ORIGINS` | Comma-separated origins with scheme (e.g. `https://lakshmi-broliers.onrender.com`) |
 | `DATABASE_URL` | Postgres URL in production |
 | `WHATSAPP_NUMBER` | Shop WhatsApp (digits, country code first) |
+| `GOOGLE_MAPS_API_KEY` | Server-side Google Maps Routes API key (restrict to Routes API; never expose in browser code) |
+| `DELIVERY_SHOP_ADDRESS` | Fixed shop origin used for driving-distance calculation |
 | `CLOUDINARY_*` / `CLOUDINARY_URL` | Product image uploads |
 | `RESEND_*`, `WHATSAPP_*`, `MSG91_*` | Email, WhatsApp and SMS order notifications |
 | `SECURE_SSL_REDIRECT` | HTTPS redirect when not DEBUG |
@@ -46,6 +48,22 @@ CLOUDINARY_API_SECRET=...
 ```
 
 Admin create/edit uploads go through a signed Django endpoint (`upload_product_image`). JPG/PNG/WebP up to 5 MB; public IDs stored under `products_images/`.
+
+### Distance-based delivery pricing
+
+Checkout uses the Google Maps Routes API (Compute Routes Essentials) to calculate driving distance from the configured shop address to the customer's delivery address. Only `routes.distanceMeters` is requested, and successful route distances are cached for 24 hours. The API key stays on the Django server; do not put it in templates or JavaScript.
+
+Configure `GOOGLE_MAPS_API_KEY` and `DELIVERY_SHOP_ADDRESS` in Render/Docker environment variables. Enable **Routes API** and billing in the same Google Cloud project, and restrict the key to the Routes API. No browser Maps JavaScript key or separate Geocoding API is needed for this flow because Routes API accepts address waypoints.
+
+Default delivery slabs are seeded by migration:
+- 0–2 km: ₹20
+- above 2–5 km: ₹30
+- above 5–8 km: ₹45
+- above 8–12 km: ₹60
+
+The 12–20 km range has no approved rate yet and is sent for manual fee confirmation. Distances above the configured 20 km limit are flagged for manual service-area review. Staff can add/edit slabs and configure free-delivery eligibility in Django Admin → Delivery pricing settings. The customer-facing quote is advisory; order placement recalculates the distance and fee on the server so browser-submitted amounts are never trusted.
+
+Google Maps India pricing lists 70,000 free monthly Compute Routes Essentials events, then $1.50 per 1,000 events for eligible India-based billing accounts. Confirm current eligibility and billing in the [official India pricing sheet](https://developers.google.com/maps/billing-and-pricing/pricing-india).
 
 ### Order notifications
 
@@ -136,10 +154,11 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 
 | File | Purpose |
 |------|---------|
-| `models.py` | `Order`, `OrderItem`, `Cart`, `CartItem`, placement token. |
-| `views.py` | Cart APIs, checkout, place order, my orders, confirmation. |
+| `models.py` | `Order`, `OrderItem`, `Cart`, `CartItem`, delivery pricing settings and distance slabs. |
+| `views.py` | Cart APIs, checkout, Google Maps delivery quote endpoint, place order, my orders, confirmation. |
 | `forms.py` | `OrderForm` with server-side address/payment/cut/slot validation. |
 | `notifications.py` | Resend email and Meta WhatsApp Cloud API delivery helpers. |
+| `delivery.py` | Cached Google Routes API distance calculation and server-side delivery fee rules. |
 | `urls.py` | Under `/orders/` and checkout paths used by store. |
 | `admin.py` | Order admin. |
 | `tests.py` | Cart, checkout, idempotency, auth gating tests. |
