@@ -54,7 +54,7 @@
           </div>
           <div>
             <h2 class="font-bold text-base text-on-surface">1. Contact Information</h2>
-            <p class="text-xs text-on-surface-variant">Order updates are sent by email. You can also opt in to WhatsApp updates below.</p>
+            <p class="text-xs text-on-surface-variant">Order updates are automatically sent to your account email. SMS updates are enabled by default; you can turn them off below.</p>
           </div>
         </div>
 
@@ -129,8 +129,8 @@
 
       <div class="mt-3 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
         <label class="flex items-start gap-3 text-sm text-on-surface">
-          <input type="checkbox" name="sms_opt_in" value="yes" class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
-          <span><strong>Send me order updates by SMS</strong><br><span class="text-xs text-on-surface-variant">I agree to receive transactional SMS updates about this order from Lakshmi Broliers. Standard operator charges may apply.</span></span>
+          <input type="checkbox" name="sms_opt_in" value="yes" checked class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
+          <span><strong>Send me order updates by SMS (enabled by default)</strong><br><span class="text-xs text-on-surface-variant">Receive transactional updates about this order. You can untick this option to opt out. Standard operator charges may apply.</span></span>
         </label>
       </div>
 
@@ -514,7 +514,7 @@
     syncFullAddress();
   }
 
-  function syncFullAddress() {
+  function syncFullAddress(scheduleQuote = true) {
     const house = document.getElementById('addr_house')?.value.trim() || '';
     const street = document.getElementById('addr_street')?.value.trim() || '';
     const area = document.getElementById('addr_area')?.value.trim() || '';
@@ -524,7 +524,7 @@
     if (!house || !street) {
       document.getElementById('hidden_address').value = '';
       document.getElementById('address_preview_text').textContent = "Please enter your house/flat number and street name above.";
-      scheduleDeliveryQuote();
+      if (scheduleQuote) scheduleDeliveryQuote();
       return;
     }
 
@@ -537,7 +537,7 @@
     const fullStr = parts.join(', ');
     document.getElementById('hidden_address').value = fullStr;
     document.getElementById('address_preview_text').textContent = fullStr;
-    scheduleDeliveryQuote();
+    if (scheduleQuote) scheduleDeliveryQuote();
   }
 
   function selectSlot(slotText, card) {
@@ -582,7 +582,7 @@
     }
   }
 
-  function syncSavedAddress() {
+  function syncSavedAddress(scheduleQuote = true) {
     const selector = document.getElementById('saved-address-select');
     if (!selector) return;
     const option = selector.selectedOptions[0];
@@ -595,7 +595,7 @@
     document.getElementById('saved-recipient-name').textContent = option.dataset.name;
     document.getElementById('saved-recipient-mobile').textContent = `+91 ${option.dataset.mobile}`;
     document.getElementById('saved-address-preview').textContent = option.dataset.address;
-    scheduleDeliveryQuote();
+    if (scheduleQuote) scheduleDeliveryQuote();
   }
 
   document.getElementById('saved-address-select')?.addEventListener('change', syncSavedAddress);
@@ -672,22 +672,12 @@
     }
   });
 
-  // Validation on form submission
+  // Sync the selected address before requesting a quote, even on a fast tap.
   document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
-    if (!quoteReady && !latestDeliveryQuote) {
-      e.preventDefault();
-      const quoted = await fetchDeliveryQuote();
-      if (quoted) {
-        quoteReady = true;
-        document.getElementById('checkoutForm').requestSubmit();
-      } else {
-        alert('Please confirm your delivery address so we can calculate the delivery charge.');
-      }
-      return;
-    }
     const savedAddressSelect = document.getElementById('saved-address-select');
-    if (savedAddressSelect && !document.getElementById('manual_address_override')?.value.trim()) {
-      syncSavedAddress();
+    const manualAddress = document.getElementById('manual_address_override')?.value.trim();
+    if (savedAddressSelect && !manualAddress) {
+      syncSavedAddress(false);
     } else if (!savedAddressSelect) {
       const house = document.getElementById('addr_house')?.value.trim();
       const street = document.getElementById('addr_street')?.value.trim();
@@ -698,7 +688,20 @@
         else document.getElementById('addr_street')?.focus();
         return;
       }
-      if (house && street) syncFullAddress();
+      syncFullAddress(false);
+    }
+
+    if (!quoteReady && !latestDeliveryQuote) {
+      e.preventDefault();
+      clearTimeout(quoteTimer);
+      const quoted = await fetchDeliveryQuote();
+      if (quoted) {
+        quoteReady = true;
+        document.getElementById('checkoutForm').requestSubmit();
+      } else {
+        alert(document.getElementById('delivery_quote_message').textContent || 'Delivery quote unavailable. Please try again.');
+      }
+      return;
     }
     const manualOverride = document.getElementById('manual_address_override');
     const addr = document.getElementById('hidden_address').value.trim();
