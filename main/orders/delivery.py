@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 from decimal import Decimal, ROUND_CEILING
 
 import requests
@@ -24,8 +25,8 @@ def city_level_destination(address):
     parts = []
     for raw_part in str(address or "").split(","):
         part = " ".join(raw_part.strip().split())
-        part = re.sub(r"\\b(?:PIN|Pincode|Postal Code)\\s*:?\\s*\\d{5,6}\\b", "", part, flags=re.I).strip()
-        part = re.sub(r"\\b\\d{6}\\b", "", part).strip()
+        part = re.sub(r"\b(?:PIN|Pincode|Postal Code)\s*:?\s*\d{5,6}\b", "", part, flags=re.I).strip()
+        part = re.sub(r"\b\d{6}\b", "", part).strip()
         if not part or part.casefold() in {"india", "bharat"}:
             continue
         if part.casefold().startswith(("near ", "landmark:")):
