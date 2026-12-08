@@ -588,6 +588,10 @@ class DeliveryPricingServiceTests(TestCase):
             city_level_destination("12/4 Main Road, Near Bus Stand, Uchipuli, Ramanathapuram 623534"),
             "Uchipuli, Ramanathapuram, Tamil Nadu, India",
         )
+        self.assertEqual(
+            city_level_destination("12 Main Road, Chennai, Tamil Nadu 600001"),
+            "Chennai, Tamil Nadu, India",
+        )
 
     @patch("orders.delivery.requests.post")
     def test_google_routes_distance_is_cached_and_uses_minimal_field_mask(self, post):
