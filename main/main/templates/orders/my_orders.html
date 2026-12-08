@@ -128,7 +128,13 @@
         <!-- Col 3: Payment & Total -->
         <div class="md:text-right">
           <span class="font-bold text-on-surface uppercase tracking-wider text-[10px] text-on-surface-variant block mb-1">Total Payable</span>
+          {% if order.total_payable is not None %}
+          <span class="text-lg font-black text-primary">₹{{ order.total_payable }}</span>
+          <p class="text-on-surface-variant text-[11px] mt-0.5">Items ₹{{ order.price }} · Delivery {% if order.delivery_charge == 0 %}FREE{% else %}₹{{ order.delivery_charge }}{% endif %}</p>
+          {% else %}
           <span class="text-lg font-black text-primary">₹{{ order.price }}</span>
+          <p class="text-amber-700 text-[11px] mt-0.5">Delivery fee awaiting shop confirmation</p>
+          {% endif %}
           <p class="text-on-surface-variant text-[11px] mt-0.5">{{ order.payment_method|default:'Cash on Delivery' }}</p>
         </div>
 
