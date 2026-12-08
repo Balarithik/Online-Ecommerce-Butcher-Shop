@@ -15,6 +15,48 @@ ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 ROUTE_CACHE_SECONDS = 60 * 60 * 24
 
 
+def city_level_destination(address):
+    """Reduce a saved street address to locality/city for delivery pricing.
+
+    The full address remains on the order for the rider. Google Routes receives
+    only locality/city details so house-number formatting does not break lookup.
+    """
+    parts = []
+    for raw_part in str(address or "").split(","):
+        part = " ".join(raw_part.strip().split())
+        part = re.sub(r"\\b(?:PIN|Pincode|Postal Code)\\s*:?\\s*\\d{5,6}\\b", "", part, flags=re.I).strip()
+        part = re.sub(r"\\b\\d{6}\\b", "", part).strip()
+        if not part or part.casefold() in {"india", "bharat"}:
+            continue
+        if part.casefold().startswith(("near ", "landmark:")):
+            continue
+        parts.append(part)
+
+    if not parts:
+        raise DeliveryQuoteError("We couldn't identify the city in your saved address. Please update it with its locality and city.")
+
+    state_names = (
+        "tamil nadu", "kerala", "karnataka", "andhra pradesh", "telangana",
+        "maharashtra", "goa", "gujarat", "rajasthan", "uttar pradesh",
+        "madhya pradesh", "west bengal", "odisha", "punjab", "haryana",
+        "bihar", "jharkhand", "assam", "chhattisgarh", "uttarakhand",
+        "himachal pradesh", "delhi", "jammu and kashmir",
+    )
+    has_state = any(state in parts[-1].casefold() for state in state_names)
+    if has_state:
+        city_parts = parts[-3:] if len(parts) >= 4 else parts[-2:]
+    elif len(parts) >= 4:
+        city_parts = parts[-2:]
+    elif len(parts) == 3:
+        city_parts = parts[-1:]
+    else:
+        city_parts = parts
+
+    destination = ", ".join(city_parts)
+    if "india" not in destination.casefold():
+        destination = f"{destination}, India"
+    return destination
+
 class DeliveryQuoteError(Exception):
     """Raised when a trustworthy Google road-distance quote cannot be obtained."""
 
@@ -27,7 +69,8 @@ def get_google_road_distance_km(destination_address):
     if not origin_address:
         raise DeliveryQuoteError("The shop delivery origin is not configured.")
 
-    normalized = " ".join(destination_address.casefold().split())
+    destination_city = city_level_destination(destination_address)
+    normalized = " ".join(destination_city.casefold().split())
     cache_key = "delivery-route-km:" + hashlib.sha256(
         f"{origin_address.casefold()}|{normalized}".encode("utf-8")
     ).hexdigest()
@@ -37,7 +80,7 @@ def get_google_road_distance_km(destination_address):
 
     payload = {
         "origin": {"address": origin_address},
-        "destination": {"address": destination_address},
+        "destination": {"address": destination_city},
         "travelMode": "DRIVE",
         "routingPreference": "TRAFFIC_UNAWARE",
         "regionCode": "IN",
@@ -63,8 +106,12 @@ def get_google_road_distance_km(destination_address):
         raise DeliveryQuoteError("Delivery distance service is temporarily paused. Please contact the shop.") from exc
     except (requests.RequestException, ValueError) as exc:
         record_result('google_maps', 'compute_routes', False, str(exc)[:255])
-        logger.warning("Google Routes API request failed: %s", exc)
-        raise DeliveryQuoteError("We couldn't calculate the road distance. Please try again.") from exc
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        response_text = getattr(getattr(exc, "response", None), "text", "")
+        logger.warning("Google Routes API request failed (status=%s): %s %s", status_code, exc, response_text[:500])
+        if status_code in (400, 403):
+            raise DeliveryQuoteError("Google Maps could not calculate this city route. Check that Routes API and billing are enabled for the configured API key.") from exc
+        raise DeliveryQuoteError("The delivery-distance service is temporarily unavailable. Please try again or contact the shop.") from exc
 
     routes = data.get("routes") or []
     if not routes or not isinstance(routes[0].get("distanceMeters"), (int, float)):
