@@ -45,7 +45,7 @@ def get_google_road_distance_km(destination_address):
         "units": "METRIC",
     }
     try:
-        reserve_request('google_maps', 'compute_routes', essential=True)
+        reserve_request('google_maps', 'compute_routes', essential=False)
         response = requests.post(
             ROUTES_URL,
             json=payload,
