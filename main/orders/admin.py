@@ -15,7 +15,7 @@ class OrderAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Order", {"fields": ("user", "product_name", "product_id", "name", "mobile", "quantity", "price", "status")}),
         ("Delivery", {"fields": ("location", "latitude", "longitude", "delivery_slot", "delivery_distance_km", "delivery_charge", "delivery_pricing_status", "delivery_review_note", "instructions")}),
-        ("Payment and preferences", {"fields": ("payment_method", "cut_preference", "whatsapp_opt_in", "sms_opt_in")}),
+        ("Payment and preferences", {"fields": ("payment_method", "cut_preference", "email_opt_in", "whatsapp_opt_in", "sms_opt_in")}),
         ("System", {"fields": ("placement_token", "created_at")}),
     )
 
