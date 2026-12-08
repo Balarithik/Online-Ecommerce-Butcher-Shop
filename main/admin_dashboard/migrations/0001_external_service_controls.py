@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
                 ("paused_automatically", models.BooleanField(default=False)),
                 ("pause_reason", models.CharField(blank=True, max_length=255)),
                 ("last_alert_level", models.PositiveSmallIntegerField(default=0)),
-                ("allow_essential", models.BooleanField(default=True, help_text="Allow essential transactional operations while optional operations are paused.")),
+                ("allow_essential", models.BooleanField(default=False, help_text="Allow essential transactional operations while optional operations are paused.")),
                 ("updated_at", models.DateTimeField(auto_now=True)),
             ],
             options={"ordering": ("service",)},
