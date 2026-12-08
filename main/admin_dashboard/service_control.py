@@ -8,7 +8,7 @@ DEFAULTS = {
     "google_maps": (70000, 70, 90),
     "whatsapp": (1000, 70, 90),
     "sms": (0, 70, 90),
-    "cloudinary": (25, 70, 90),
+    "cloudinary": (0, 70, 90),
     "resend": (3000, 70, 90),
 }
 
