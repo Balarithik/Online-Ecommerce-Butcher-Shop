@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import F
 from orders.forms import OrderForm
 from home.models import CustomerAddress, CustomerProfile
+from home.forms import CustomerFeedbackForm
 from store.models import Products, get_common_price
 from .models import Order, Cart, CartItem, OrderItem
 from .notifications import enqueue_order_event
@@ -455,4 +456,8 @@ def order_confirmation_view(request, order_id):
         'quantity': order.quantity,
         'price': order.price,
         'items': items,
+        'feedback_form': CustomerFeedbackForm(initial={'category': 'ordering'}),
+        'feedback_next': reverse('order_confirmation', kwargs={'order_id': order.order_id}),
+        'feedback_heading': 'How was your ordering experience?',
+        'feedback_description': 'Your feedback helps us make ordering from Lakshmi Broliers easier and better.',
     })
