@@ -1,0 +1,128 @@
+import hashlib
+import logging
+from decimal import Decimal, ROUND_HALF_UP
+
+import requests
+from django.conf import settings
+from django.core.cache import cache
+
+from .models import DeliveryPricingConfig, DeliveryRateSlab
+
+logger = logging.getLogger(__name__)
+
+ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+ROUTE_CACHE_SECONDS = 60 * 60 * 24
+
+
+class DeliveryQuoteError(Exception):
+    """Raised when a trustworthy Google road-distance quote cannot be obtained."""
+
+
+def get_google_road_distance_km(destination_address):
+    api_key = getattr(settings, "GOOGLE_MAPS_API_KEY", "")
+    origin_address = getattr(settings, "DELIVERY_SHOP_ADDRESS", "")
+    if not api_key:
+        raise DeliveryQuoteError("Google Maps is not configured. Please contact the shop.")
+    if not origin_address:
+        raise DeliveryQuoteError("The shop delivery origin is not configured.")
+
+    normalized = " ".join(destination_address.casefold().split())
+    cache_key = "delivery-route-km:" + hashlib.sha256(
+        f"{origin_address.casefold()}|{normalized}".encode("utf-8")
+    ).hexdigest()
+    cached_distance = cache.get(cache_key)
+    if cached_distance is not None:
+        return Decimal(str(cached_distance)).quantize(Decimal("0.01"))
+
+    payload = {
+        "origin": {"address": origin_address},
+        "destination": {"address": destination_address},
+        "travelMode": "DRIVE",
+        "routingPreference": "TRAFFIC_UNAWARE",
+        "regionCode": "IN",
+        "languageCode": "en-IN",
+        "units": "METRIC",
+    }
+    try:
+        response = requests.post(
+            ROUTES_URL,
+            json=payload,
+            headers={
+                "Content-Type": "application/json",
+                "X-Goog-Api-Key": api_key,
+                "X-Goog-FieldMask": "routes.distanceMeters",
+            },
+            timeout=(3.05, 12),
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("Google Routes API request failed: %s", exc)
+        raise DeliveryQuoteError("We couldn't calculate the road distance. Please try again.") from exc
+
+    routes = data.get("routes") or []
+    if not routes or not isinstance(routes[0].get("distanceMeters"), (int, float)):
+        logger.warning("Google Routes API returned no usable route: %s", data.get("error", data))
+        raise DeliveryQuoteError("We couldn't find a drivable route to this address. Please check the address.")
+
+    distance_km = (Decimal(str(routes[0]["distanceMeters"])) / Decimal("1000")).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    cache.set(cache_key, str(distance_km), ROUTE_CACHE_SECONDS)
+    return distance_km
+
+
+def calculate_delivery_quote(destination_address, order_subtotal):
+    distance_km = get_google_road_distance_km(destination_address)
+    config, _ = DeliveryPricingConfig.objects.get_or_create(pk=1)
+
+    if distance_km > config.manual_review_distance_km:
+        return {
+            "distance_km": distance_km,
+            "delivery_charge": None,
+            "status": "manual_review",
+            "review_note": (
+                f"Delivery is beyond the standard {config.manual_review_distance_km} km service radius. "
+                "The shop must confirm availability and delivery fee."
+            ),
+            "message": "This address is beyond the standard delivery area. The shop will confirm delivery availability and charges.",
+        }
+
+    # The approved automatic rate card ends at 12 km. The 12–20 km band has
+    # deliberately not been assigned a price; it must be confirmed by staff.
+    if distance_km > Decimal("12.00"):
+        return {
+            "distance_km": distance_km,
+            "delivery_charge": None,
+            "status": "manual_review",
+            "review_note": "Distance is between 12 km and the configured service-radius limit; no automatic rate is configured.",
+            "message": "Your address needs a delivery-fee confirmation from the shop before dispatch.",
+        }
+
+    subtotal = Decimal(str(order_subtotal)).quantize(Decimal("0.01"))
+    if config.free_delivery_enabled and subtotal >= config.free_delivery_minimum_order:
+        return {
+            "distance_km": distance_km,
+            "delivery_charge": Decimal("0.00"),
+            "status": "quoted",
+            "review_note": "",
+            "message": "Free delivery applied.",
+        }
+
+    slab = None
+    for candidate in DeliveryRateSlab.objects.all():
+        lower = distance_km >= candidate.min_distance_km if candidate.min_distance_km == 0 else distance_km > candidate.min_distance_km
+        if lower and distance_km <= candidate.max_distance_km:
+            slab = candidate
+            break
+
+    if slab is None:
+        raise DeliveryQuoteError("No delivery rate is configured for this distance. Please contact the shop.")
+
+    return {
+        "distance_km": distance_km,
+        "delivery_charge": slab.delivery_charge.quantize(Decimal("0.01")),
+        "status": "quoted",
+        "review_note": "",
+        "message": "Delivery charge calculated from Google Maps road distance.",
+    }
