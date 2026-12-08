@@ -22,8 +22,8 @@ TAMIL_NADU_DISTRICTS = {
     "dharmapuri", "dindigul", "erode", "kallakurichi", "kanchipuram",
     "kanniyakumari", "karur", "krishnagiri", "madurai", "mayiladuthurai",
     "nagapattinam", "namakkal", "nilgiris", "perambalur", "pudukkottai",
-    "ramanathapuram", "ranipet", " salem", "sivaganga", "tenkasi",
-    " thanjavur", "theni", "thoothukudi", "tiruchirappalli",
+    "ramanathapuram", "ranipet", "salem", "sivaganga", "tenkasi",
+    "thanjavur", "theni", "thoothukudi", "tiruchirappalli",
     "tirunelveli", "tirupathur", "tiruppur", "tiruvallur",
     "tiruvannamalai", "tiruvarur", "vellore", "viluppuram", "virudhunagar",
 }
