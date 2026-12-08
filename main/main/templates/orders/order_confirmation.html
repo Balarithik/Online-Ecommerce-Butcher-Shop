@@ -225,13 +225,29 @@
             <span class="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded">{{ payment_method|default:'Cash on Delivery' }}</span>
           </div>
           <div class="flex justify-between">
-            <span>Delivery Fee</span>
-            <span class="font-bold text-emerald-700">FREE</span>
+            <span>Delivery Distance</span>
+            <span class="font-semibold text-on-surface">{% if order.delivery_distance_km is not None %}{{ order.delivery_distance_km }} km{% else %}Pending{% endif %}</span>
           </div>
-          <div
-            class="flex justify-between font-extrabold text-sm text-on-surface pt-2 border-t border-outline-variant/40">
+          <div class="flex justify-between">
+            <span>Delivery Fee</span>
+            {% if order.delivery_charge is None %}
+            <span class="font-bold text-amber-700">To be confirmed</span>
+            {% elif order.delivery_charge == 0 %}
+            <span class="font-bold text-emerald-700">FREE</span>
+            {% else %}
+            <span class="font-bold text-primary">₹{{ order.delivery_charge }}</span>
+            {% endif %}
+          </div>
+          {% if order.delivery_pricing_status == 'manual_review' %}
+          <p class="rounded-lg bg-amber-50 border border-amber-200 p-2 text-[11px] text-amber-800">{{ order.delivery_review_note }} The shop will contact you to confirm the final delivery amount.</p>
+          {% endif %}
+          <div class="flex justify-between font-extrabold text-sm text-on-surface pt-2 border-t border-outline-variant/40">
             <span>Total Amount</span>
-            <span class="text-primary text-base">₹{{ price }}</span>
+            {% if order.total_payable is not None %}
+            <span class="text-primary text-base">₹{{ order.total_payable }}</span>
+            {% else %}
+            <span class="text-amber-700 text-base">To be confirmed</span>
+            {% endif %}
           </div>
         </div>
       </div>
