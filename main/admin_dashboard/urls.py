@@ -9,6 +9,7 @@ urlpatterns = [
     path('admin_notifications/', views.admin_notifications, name='admin_notifications'),
     path('admin_feedback/', views.admin_feedback, name='admin_feedback'),
     path('api_control/', views.admin_api_control, name='admin_api_control'),
+    path('api_control/test/<str:service>/', views.admin_api_service_test, name='admin_api_service_test'),
     path('toggle_product_availability/<int:product_id>/', views.toggle_product_availability, name='toggle_product_availability'),
     path('upload_product_image/', views.upload_product_image, name='upload_product_image'),
     path('add_product_modal/', views.add_product_modal, name='add_product_modal'),
