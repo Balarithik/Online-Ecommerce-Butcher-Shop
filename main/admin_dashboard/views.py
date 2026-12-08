@@ -530,9 +530,13 @@ def admin_api_control(request):
         action = request.POST.get('action')
         if action == 'save':
             control.enabled = request.POST.get('enabled') == 'on'
-            control.monthly_free_limit = max(0, min(int(request.POST.get('monthly_free_limit', control.monthly_free_limit)), 100000000))
-            control.warning_percent = max(1, min(int(request.POST.get('warning_percent', 70)), 99))
-            control.pause_percent = max(control.warning_percent + 1, min(int(request.POST.get('pause_percent', 90)), 100))
+            try:
+                control.monthly_free_limit = max(0, min(int(request.POST.get('monthly_free_limit', control.monthly_free_limit)), 100000000))
+                control.warning_percent = max(1, min(int(request.POST.get('warning_percent', 70)), 99))
+                control.pause_percent = max(control.warning_percent + 1, min(int(request.POST.get('pause_percent', 90)), 100))
+            except (TypeError, ValueError):
+                messages.error(request, 'Enter valid numeric usage limits and percentages.')
+                return redirect('admin_api_control')
             control.allow_essential = request.POST.get('allow_essential') == 'on'
             control.save()
             messages.success(request, f'{control.get_service_display()} settings saved.')
@@ -540,6 +544,7 @@ def admin_api_control(request):
             control.enabled = True
             control.paused_automatically = False
             control.pause_reason = ''
+            control.last_alert_level = 0
             control.save()
             messages.success(request, f'{control.get_service_display()} resumed by administrator.')
         return redirect('admin_api_control')
@@ -551,3 +556,44 @@ def admin_api_control(request):
         'total_requests': sum(item.usage_count for item in controls),
         'blocked_requests': ExternalServiceEvent.objects.filter(result='blocked').count(),
     })
+
+@login_required(login_url='/admin_login/')
+@user_passes_test(lambda u: u.is_superuser, login_url='/admin_login/')
+@require_POST
+def admin_api_service_test(request, service):
+    import requests
+    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused
+    ensure_service_controls()
+    try:
+        reserve_request(service, 'manual_connection_test', essential=False)
+        if service == 'google_maps':
+            response = requests.post('https://routes.googleapis.com/directions/v2:computeRoutes',
+                json={'origin': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'destination': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'travelMode': 'DRIVE', 'regionCode': 'IN'},
+                headers={'Content-Type': 'application/json', 'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY, 'X-Goog-FieldMask': 'routes.distanceMeters'}, timeout=12)
+            response.raise_for_status()
+            healthy = bool(response.json().get('routes'))
+        elif service == 'whatsapp':
+            response = requests.get('https://graph.facebook.com/{}/{}'.format(settings.WHATSAPP_GRAPH_API_VERSION, settings.WHATSAPP_PHONE_NUMBER_ID), params={'fields': 'id,display_phone_number'}, headers={'Authorization': 'Bearer ' + settings.WHATSAPP_CLOUD_ACCESS_TOKEN}, timeout=10)
+            response.raise_for_status()
+            healthy = bool(response.json().get('id'))
+        elif service == 'resend':
+            response = requests.get('https://api.resend.com/domains', headers={'Authorization': 'Bearer ' + settings.RESEND_API_KEY}, timeout=10)
+            response.raise_for_status()
+            healthy = response.status_code == 200
+        elif service == 'cloudinary':
+            import cloudinary.api
+            healthy = cloudinary.api.ping().get('status') == 'ok'
+        elif service == 'sms':
+            if not settings.MSG91_AUTH_KEY:
+                raise RuntimeError('MSG91_AUTH_KEY is not configured')
+            response = requests.get('https://control.msg91.com/api/balance.php', params={'authkey': settings.MSG91_AUTH_KEY, 'type': 4}, timeout=10)
+            response.raise_for_status()
+            healthy = response.status_code == 200
+        else:
+            raise RuntimeError('Unknown service')
+        record_result(service, 'manual_connection_test', healthy, 'Provider connection verified.' if healthy else 'Unexpected provider response.')
+        messages.success(request, 'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.')
+    except (requests.RequestException, RuntimeError, ValueError, ServicePaused) as exc:
+        record_result(service, 'manual_connection_test', False, str(exc)[:255])
+        messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
+    return redirect('admin_api_control')
