@@ -24,6 +24,8 @@ from orders.models import Order, NotificationDelivery
 from home.models import CustomerFeedback
 from orders.notifications import enqueue_order_event
 from .forms import CloudinaryProductForm
+from .models import ExternalServiceControl, ExternalServiceEvent
+from .service_control import ensure_service_controls, service_snapshot
 
 
 logger = logging.getLogger(__name__)
@@ -102,7 +104,9 @@ def upload_product_image(request):
         return JsonResponse({"error": validation_error}, status=400)
 
     public_id = f"products_images/{uuid.uuid4().hex}"
+    from .service_control import reserve_request, record_result, ServicePaused
     try:
+        reserve_request('cloudinary', 'upload_product_image', essential=False)
         result = cloudinary.uploader.upload(
             uploaded_file,
             public_id=public_id,
@@ -110,7 +114,9 @@ def upload_product_image(request):
             resource_type="image",
             timeout=30,
         )
-    except CloudinaryError as error:
+        record_result('cloudinary', 'upload_product_image', True)
+    except (CloudinaryError, ServicePaused) as error:
+        record_result('cloudinary', 'upload_product_image', False, str(error)[:255])
         error_message = str(error)
         for sensitive_value in (
             settings.CLOUDINARY_API_KEY,
@@ -510,3 +516,38 @@ def update_order(request, order_id):
             "status_choices": Order.status_choices,
         }
     )
+
+
+@login_required(login_url='/admin_login/')
+@user_passes_test(lambda u: u.is_superuser, login_url='/admin_login/')
+def admin_api_control(request):
+    from django.core.paginator import Paginator
+    from django.utils import timezone
+    ensure_service_controls()
+    if request.method == 'POST':
+        service = request.POST.get('service', '')
+        control = get_object_or_404(ExternalServiceControl, service=service)
+        action = request.POST.get('action')
+        if action == 'save':
+            control.enabled = request.POST.get('enabled') == 'on'
+            control.monthly_free_limit = max(0, min(int(request.POST.get('monthly_free_limit', control.monthly_free_limit)), 100000000))
+            control.warning_percent = max(1, min(int(request.POST.get('warning_percent', 70)), 99))
+            control.pause_percent = max(control.warning_percent + 1, min(int(request.POST.get('pause_percent', 90)), 100))
+            control.allow_essential = request.POST.get('allow_essential') == 'on'
+            control.save()
+            messages.success(request, f'{control.get_service_display()} settings saved.')
+        elif action == 'resume':
+            control.enabled = True
+            control.paused_automatically = False
+            control.pause_reason = ''
+            control.save()
+            messages.success(request, f'{control.get_service_display()} resumed by administrator.')
+        return redirect('admin_api_control')
+    controls = service_snapshot()
+    events = ExternalServiceEvent.objects.all()[:100]
+    today = timezone.localdate()
+    return render(request, 'admin/api_control.html', {
+        'controls': controls, 'events': events, 'today': today,
+        'total_requests': sum(item.usage_count for item in controls),
+        'blocked_requests': ExternalServiceEvent.objects.filter(result='blocked').count(),
+    })
