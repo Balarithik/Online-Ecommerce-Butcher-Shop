@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from .models import DeliveryPricingConfig, DeliveryRateSlab
+from admin_dashboard.service_control import reserve_request, record_result
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ def get_google_road_distance_km(destination_address):
         "units": "METRIC",
     }
     try:
+        reserve_request('google_maps', 'compute_routes', essential=True)
         response = requests.post(
             ROUTES_URL,
             json=payload,
@@ -56,7 +58,9 @@ def get_google_road_distance_km(destination_address):
         )
         response.raise_for_status()
         data = response.json()
+        record_result('google_maps', 'compute_routes', True)
     except (requests.RequestException, ValueError) as exc:
+        record_result('google_maps', 'compute_routes', False, str(exc)[:255])
         logger.warning("Google Routes API request failed: %s", exc)
         raise DeliveryQuoteError("We couldn't calculate the road distance. Please try again.") from exc
 
