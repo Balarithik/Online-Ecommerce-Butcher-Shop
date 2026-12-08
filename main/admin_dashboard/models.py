@@ -19,6 +19,7 @@ class ExternalServiceControl(models.Model):
     usage_period = models.DateField(default=timezone.localdate)
     paused_automatically = models.BooleanField(default=False)
     pause_reason = models.CharField(max_length=255, blank=True)
+    last_alert_level = models.PositiveSmallIntegerField(default=0)
     allow_essential = models.BooleanField(default=True, help_text="Allow essential transactional operations while optional operations are paused.")
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -40,7 +41,7 @@ class ExternalServiceEvent(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
-        indexes = [models.Index(fields=("service", "created_at"))]
+        indexes = [models.Index(fields=("service", "created_at"), name="admin_service_event_idx")]
 
     def __str__(self):
         return f"{self.service}: {self.action} ({self.result})"
