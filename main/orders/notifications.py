@@ -9,6 +9,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from .models import NotificationDelivery
+from admin_dashboard.service_control import reserve_request, record_result
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 6
@@ -54,6 +55,7 @@ def _send_email(delivery):
     if not settings.RESEND_API_KEY:
         raise RuntimeError("RESEND_API_KEY is not configured")
     context = _order_context(delivery)
+    reserve_request("resend", "send_order_email", essential=True)
     response = requests.post(
         "https://api.resend.com/emails",
         headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}",
@@ -84,6 +86,7 @@ def _send_whatsapp(delivery):
         raise RuntimeError("Customer mobile number is invalid for WhatsApp")
     url = (f"https://graph.facebook.com/{settings.WHATSAPP_GRAPH_API_VERSION}/"
            f"{settings.WHATSAPP_PHONE_NUMBER_ID}/messages")
+    reserve_request("whatsapp", "send_order_template", essential=True)
     response = requests.post(
         url, headers={"Authorization": f"Bearer {settings.WHATSAPP_CLOUD_ACCESS_TOKEN}"},
         json={
@@ -116,6 +119,7 @@ def _send_sms(delivery):
         raise RuntimeError("Customer mobile number is invalid for SMS")
 
     context = _order_context(delivery)
+    reserve_request("sms", "send_order_sms", essential=True)
     response = requests.post(
         "https://control.msg91.com/api/v5/flow",
         headers={
@@ -155,6 +159,9 @@ def deliver_notification(delivery):
         else:
             raise RuntimeError("Unsupported notification channel")
     except (requests.RequestException, RuntimeError, ValueError) as exc:
+        service = {"email": "resend", "whatsapp": "whatsapp", "sms": "sms"}.get(delivery.channel)
+        if service:
+            record_result(service, f"order_notification_{delivery.channel}", False, str(exc)[:255])
         delivery.attempt_count += 1
         delivery.last_error = str(exc)[:1000]
         if delivery.attempt_count >= MAX_ATTEMPTS:
@@ -168,6 +175,9 @@ def deliver_notification(delivery):
                                      "next_attempt_at", "updated_at"])
         logger.warning("Notification %s failed: %s", delivery.pk, delivery.last_error)
         return False
+    service = {"email": "resend", "whatsapp": "whatsapp", "sms": "sms"}.get(delivery.channel)
+    if service:
+        record_result(service, f"order_notification_{delivery.channel}", True)
     delivery.status = "sent"
     delivery.attempt_count += 1
     delivery.sent_at = timezone.now()
