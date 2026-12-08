@@ -162,6 +162,8 @@ class OrderTestCase(TestCase):
             'quantity': '2.5',
             'price': '10.0',  # Try to set a fake low price of ₹10
             'delivery_charge': '0.00',  # Browser-submitted delivery fees must also be ignored.
+            'email_opt_in': 'yes',
+            'sms_opt_in': '',
         }
         url = reverse('Orders', kwargs={'product_id': self.product.id})
         response = client.post(url, post_data, follow=True)
@@ -348,7 +350,7 @@ class OrderTestCase(TestCase):
         order = Order.objects.create(
             user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
             name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00', whatsapp_opt_in=True,
+            quantity='1', price='200.00', whatsapp_opt_in=True, sms_opt_in=False,
         )
         enqueue_order_event(order, 'order_placed')
         self.assertSetEqual(
