@@ -358,7 +358,7 @@ def Orders(request, product_id):
         instructions = form.cleaned_data.get('instructions', '').strip()
         quantity = form.cleaned_data.get('quantity', Decimal('1.000'))
         delivery_slot = form.cleaned_data.get('delivery_slot', 'Express Delivery (45-60 Mins)')
-        cut_preference = form.cleaned_data.get('cut_preference', 'Curry Cut (Medium)')
+        cut_preference = form.cleaned_data.get('cut_preference') or 'Curry Cut (Medium)'
         payment_method = form.cleaned_data.get('payment_method', 'Cash on Delivery')
         
         product = Products.objects.filter(id=product_id, is_available=True).first()
