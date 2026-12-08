@@ -656,6 +656,7 @@
 
   function scheduleDeliveryQuote() {
     clearTimeout(quoteTimer);
+    quoteRequestId += 1;
     latestDeliveryQuote = null;
     quoteReady = false;
     quoteTimer = setTimeout(fetchDeliveryQuote, 650);
