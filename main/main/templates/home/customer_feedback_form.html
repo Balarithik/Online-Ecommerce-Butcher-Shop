@@ -1,0 +1,40 @@
+<section class="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm md:p-6">
+  <div class="mb-5">
+    <p class="text-xs font-bold uppercase tracking-wider text-primary">Your voice matters</p>
+    <h2 class="mt-1 text-xl font-extrabold text-on-surface">{{ feedback_heading|default:"Share your feedback" }}</h2>
+    <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">{{ feedback_description|default:"Tell us about your experience. Your feedback helps us improve Lakshmi Broliers." }}</p>
+  </div>
+  <form method="post" action="{% url 'submit_feedback' %}" class="space-y-4">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ feedback_next }}">
+    <div aria-hidden="true" class="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+      <label for="feedback-website">Leave this field empty</label>
+      <input id="feedback-website" type="text" name="website" tabindex="-1" autocomplete="off">
+    </div>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="{{ feedback_form.category.id_for_label }}" class="mb-1 block text-sm font-semibold text-on-surface">Feedback type</label>
+        {{ feedback_form.category }}
+        {% if feedback_form.category.errors %}<p class="mt-1 text-xs text-red-700">{{ feedback_form.category.errors|striptags }}</p>{% endif %}
+      </div>
+      <div>
+        <label for="{{ feedback_form.rating.id_for_label }}" class="mb-1 block text-sm font-semibold text-on-surface">Your rating</label>
+        {{ feedback_form.rating }}
+        {% if feedback_form.rating.errors %}<p class="mt-1 text-xs text-red-700">{{ feedback_form.rating.errors|striptags }}</p>{% endif %}
+      </div>
+    </div>
+    <div>
+      <label for="{{ feedback_form.message.id_for_label }}" class="mb-1 block text-sm font-semibold text-on-surface">Comments</label>
+      {{ feedback_form.message }}
+      {% if feedback_form.message.errors %}<p class="mt-1 text-xs text-red-700">{{ feedback_form.message.errors|striptags }}</p>{% endif %}
+    </div>
+    <div>
+      <label for="{{ feedback_form.contact_email.id_for_label }}" class="mb-1 block text-sm font-semibold text-on-surface">Email (optional)</label>
+      {{ feedback_form.contact_email }}
+      {% if feedback_form.contact_email.errors %}<p class="mt-1 text-xs text-red-700">{{ feedback_form.contact_email.errors|striptags }}</p>{% endif %}
+    </div>
+    <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary/90 sm:w-auto">
+      <span class="material-symbols-outlined text-[18px]">send</span> Submit feedback
+    </button>
+  </form>
+</section>
