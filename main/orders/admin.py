@@ -3,12 +3,6 @@ from django.contrib import admin
 from . import models
 
 
-class DeliveryRateSlabInline(admin.TabularInline):
-    model = models.DeliveryRateSlab
-    extra = 0
-    ordering = ("min_distance_km",)
-
-
 @admin.register(models.Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
@@ -28,7 +22,6 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(models.DeliveryPricingConfig)
 class DeliveryPricingConfigAdmin(admin.ModelAdmin):
-    inlines = (DeliveryRateSlabInline,)
     list_display = ("free_delivery_enabled", "free_delivery_minimum_order", "manual_review_distance_km")
 
     def has_add_permission(self, request):
