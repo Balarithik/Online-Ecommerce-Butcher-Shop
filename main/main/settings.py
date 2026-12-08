@@ -127,6 +127,9 @@ WHATSAPP_TEMPLATE_LANGUAGE = os.environ.get('WHATSAPP_TEMPLATE_LANGUAGE', 'en').
 WHATSAPP_GRAPH_API_VERSION = os.environ.get('WHATSAPP_GRAPH_API_VERSION', 'v22.0').strip()
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY", "").strip()
 MSG91_SMS_TEMPLATE_ID = os.environ.get("MSG91_SMS_TEMPLATE_ID", "").strip()
+API_ALERT_PHONE = os.environ.get("API_ALERT_PHONE", "").strip()
+API_ALERT_WHATSAPP_TEMPLATE = os.environ.get("API_ALERT_WHATSAPP_TEMPLATE", "").strip()
+API_ALERT_SMS_TEMPLATE_ID = os.environ.get("API_ALERT_SMS_TEMPLATE_ID", "").strip()
 
 # Server-side Google Maps Routes API credentials and fixed shop origin.
 GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()

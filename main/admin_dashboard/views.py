@@ -1,5 +1,6 @@
 # Create your views here.
 import logging
+import requests
 import uuid
 from decimal import Decimal, InvalidOperation
 
@@ -24,6 +25,8 @@ from orders.models import Order, NotificationDelivery
 from home.models import CustomerFeedback
 from orders.notifications import enqueue_order_event
 from .forms import CloudinaryProductForm
+from .models import ExternalServiceControl, ExternalServiceEvent
+from .service_control import ensure_service_controls, service_snapshot
 
 
 logger = logging.getLogger(__name__)
@@ -102,7 +105,9 @@ def upload_product_image(request):
         return JsonResponse({"error": validation_error}, status=400)
 
     public_id = f"products_images/{uuid.uuid4().hex}"
+    from .service_control import reserve_request, record_result, ServicePaused
     try:
+        reserve_request('cloudinary', 'upload_product_image', essential=False)
         result = cloudinary.uploader.upload(
             uploaded_file,
             public_id=public_id,
@@ -110,7 +115,9 @@ def upload_product_image(request):
             resource_type="image",
             timeout=30,
         )
-    except CloudinaryError as error:
+        record_result('cloudinary', 'upload_product_image', True)
+    except (CloudinaryError, ServicePaused) as error:
+        record_result('cloudinary', 'upload_product_image', False, str(error)[:255])
         error_message = str(error)
         for sensitive_value in (
             settings.CLOUDINARY_API_KEY,
@@ -510,3 +517,84 @@ def update_order(request, order_id):
             "status_choices": Order.status_choices,
         }
     )
+
+
+@login_required(login_url='/admin_login/')
+@user_passes_test(lambda u: u.is_superuser, login_url='/admin_login/')
+def admin_api_control(request):
+    from django.core.paginator import Paginator
+    from django.utils import timezone
+    ensure_service_controls()
+    if request.method == 'POST':
+        service = request.POST.get('service', '')
+        control = get_object_or_404(ExternalServiceControl, service=service)
+        action = request.POST.get('action')
+        if action == 'save':
+            control.enabled = request.POST.get('enabled') == 'on'
+            try:
+                control.monthly_free_limit = max(0, min(int(request.POST.get('monthly_free_limit', control.monthly_free_limit)), 100000000))
+                control.warning_percent = max(1, min(int(request.POST.get('warning_percent', 70)), 99))
+                control.pause_percent = max(control.warning_percent + 1, min(int(request.POST.get('pause_percent', 90)), 100))
+            except (TypeError, ValueError):
+                messages.error(request, 'Enter valid numeric usage limits and percentages.')
+                return redirect('admin_api_control')
+            control.allow_essential = request.POST.get('allow_essential') == 'on'
+            control.save()
+            messages.success(request, f'{control.get_service_display()} settings saved.')
+        elif action == 'resume':
+            control.enabled = True
+            control.paused_automatically = False
+            control.pause_reason = ''
+            control.last_alert_level = 0
+            control.save()
+            messages.success(request, f'{control.get_service_display()} resumed by administrator.')
+        return redirect('admin_api_control')
+    controls = service_snapshot()
+    events = ExternalServiceEvent.objects.all()[:100]
+    today = timezone.localdate()
+    return render(request, 'admin/api_control.html', {
+        'controls': controls, 'events': events, 'today': today,
+        'total_requests': sum(item.usage_count for item in controls),
+        'blocked_requests': ExternalServiceEvent.objects.filter(result='blocked').count(),
+    })
+
+@login_required(login_url='/admin_login/')
+@user_passes_test(lambda u: u.is_superuser, login_url='/admin_login/')
+@require_POST
+def admin_api_service_test(request, service):
+    import requests
+    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused
+    ensure_service_controls()
+    try:
+        reserve_request(service, 'manual_connection_test', essential=False)
+        if service == 'google_maps':
+            response = requests.post('https://routes.googleapis.com/directions/v2:computeRoutes',
+                json={'origin': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'destination': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'travelMode': 'DRIVE', 'regionCode': 'IN'},
+                headers={'Content-Type': 'application/json', 'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY, 'X-Goog-FieldMask': 'routes.distanceMeters'}, timeout=12)
+            response.raise_for_status()
+            healthy = bool(response.json().get('routes'))
+        elif service == 'whatsapp':
+            response = requests.get('https://graph.facebook.com/{}/{}'.format(settings.WHATSAPP_GRAPH_API_VERSION, settings.WHATSAPP_PHONE_NUMBER_ID), params={'fields': 'id,display_phone_number'}, headers={'Authorization': 'Bearer ' + settings.WHATSAPP_CLOUD_ACCESS_TOKEN}, timeout=10)
+            response.raise_for_status()
+            healthy = bool(response.json().get('id'))
+        elif service == 'resend':
+            response = requests.get('https://api.resend.com/domains', headers={'Authorization': 'Bearer ' + settings.RESEND_API_KEY}, timeout=10)
+            response.raise_for_status()
+            healthy = response.status_code == 200
+        elif service == 'cloudinary':
+            import cloudinary.api
+            healthy = cloudinary.api.ping().get('status') == 'ok'
+        elif service == 'sms':
+            if not settings.MSG91_AUTH_KEY:
+                raise RuntimeError('MSG91_AUTH_KEY is not configured')
+            response = requests.get('https://control.msg91.com/api/balance.php', params={'authkey': settings.MSG91_AUTH_KEY, 'type': 4}, timeout=10)
+            response.raise_for_status()
+            healthy = response.status_code == 200
+        else:
+            raise RuntimeError('Unknown service')
+        record_result(service, 'manual_connection_test', healthy, 'Provider connection verified.' if healthy else 'Unexpected provider response.')
+        messages.success(request, 'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.')
+    except (requests.RequestException, RuntimeError, ValueError, ServicePaused) as exc:
+        record_result(service, 'manual_connection_test', False, str(exc)[:255])
+        messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
+    return redirect('admin_api_control')
