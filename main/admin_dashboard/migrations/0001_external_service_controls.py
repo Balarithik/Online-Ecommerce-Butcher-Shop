@@ -19,6 +19,7 @@ class Migration(migrations.Migration):
                 ("usage_period", models.DateField(default=django.utils.timezone.localdate)),
                 ("paused_automatically", models.BooleanField(default=False)),
                 ("pause_reason", models.CharField(blank=True, max_length=255)),
+                ("last_alert_level", models.PositiveSmallIntegerField(default=0)),
                 ("allow_essential", models.BooleanField(default=True, help_text="Allow essential transactional operations while optional operations are paused.")),
                 ("updated_at", models.DateTimeField(auto_now=True)),
             ],
@@ -37,5 +38,5 @@ class Migration(migrations.Migration):
             ],
             options={"ordering": ("-created_at",)},
         ),
-        migrations.AddIndex(model_name="externalserviceevent", index=models.Index(fields=["service", "created_at"], name="admin_dash_s_service_5b8a1d_idx")),
+        migrations.AddIndex(model_name="externalserviceevent", index=models.Index(fields=["service", "created_at"], name="admin_service_event_idx")),
     ]
