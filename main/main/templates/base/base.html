@@ -457,51 +457,87 @@
     </div>
   </footer>
 
-  <!-- Bottom Mobile Navigation Bar -->
-  <nav
-    class="fixed bottom-0 left-0 w-full z-40 flex justify-around items-center px-2 py-2 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/60 md:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-    <a href="{% url 'home' %}"
-      class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {% if request.path == '/' %}text-primary bg-primary/10 font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-[22px]"
-        style="{% if request.path == '/' %}font-variation-settings: 'FILL' 1;{% endif %}">home</span>
-      <span class="text-[10px] mt-0.5">Home</span>
-    </a>
-    <a href="{% url 'products' %}"
-      class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {% if '/products/' in request.path %}text-primary bg-primary/10 font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-[22px]"
-        style="{% if '/products/' in request.path %}font-variation-settings: 'FILL' 1;{% endif %}">storefront</span>
-      <span class="text-[10px] mt-0.5">Products</span>
-    </a>
-    <button onclick="AramCart.openDrawer()"
-      class="flex flex-col items-center justify-center py-1 px-3 rounded-xl text-on-surface-variant relative">
-      <div class="relative">
-        <span class="material-symbols-outlined text-[22px] text-primary">shopping_cart</span>
-        <span id="mobile-cart-badge"
-          class="absolute -top-1.5 -right-2 bg-primary text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
-      </div>
-      <span class="text-[10px] mt-0.5 font-semibold text-primary">Cart</span>
-    </button>
-    <a href="{% url 'my_orders' %}"
-      class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all {% if '/orders/' in request.path and not 'checkout' in request.path %}text-primary bg-primary/10 font-bold{% else %}text-on-surface-variant{% endif %}">
-      <span class="material-symbols-outlined text-[22px]"
-        style="{% if '/orders/' in request.path %}font-variation-settings: 'FILL' 1;{% endif %}">receipt_long</span>
-      <span class="text-[10px] mt-0.5">Orders</span>
-    </a>
-    {% if request.user.is_authenticated %}
-    <a href="{% url 'customer_account' %}"
-      class="flex flex-col items-center justify-center py-1 px-3 rounded-xl text-on-surface-variant">
-      <span class="material-symbols-outlined text-[22px]">account_circle</span>
-      <span class="text-[10px] mt-0.5">Account</span>
-    </a>
-    {% else %}
-    <a href="{% url 'customer_login' %}"
-      class="flex flex-col items-center justify-center py-1 px-3 rounded-xl text-on-surface-variant">
-      <span class="material-symbols-outlined text-[22px]">login</span>
-      <span class="text-[10px] mt-0.5">Sign In</span>
-    </a>
-    {% endif %}
+  <!-- Mobile Side Navigation: closed by default, overlays without shifting page content -->
+  <button id="mobileSideNavToggle" type="button" aria-label="Open navigation menu"
+    aria-controls="mobileSideNav" aria-expanded="false"
+    onclick="toggleMobileSideNav(true)"
+    class="fixed left-3 top-1/2 z-40 -translate-y-1/2 rounded-full bg-primary p-3 text-white shadow-xl md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+    <span class="material-symbols-outlined text-[24px]">menu</span>
+  </button>
+
+  <div id="mobileSideNavBackdrop" aria-hidden="true"
+    onclick="toggleMobileSideNav(false)"
+    class="pointer-events-none fixed inset-0 z-40 bg-black/40 opacity-0 transition-opacity duration-200 md:hidden"></div>
+
+  <nav id="mobileSideNav" aria-label="Mobile navigation" aria-hidden="true"
+    class="fixed bottom-0 left-0 top-0 z-50 flex w-[min(78vw,280px)] -translate-x-full flex-col border-r border-outline-variant/60 bg-surface-container-lowest shadow-2xl transition-transform duration-200 ease-out md:hidden">
+    <div class="flex items-center justify-between border-b border-outline-variant/60 px-4 py-5">
+      <span class="text-lg font-extrabold text-primary">Lakshmi Broliers</span>
+      <button type="button" aria-label="Close navigation menu" onclick="toggleMobileSideNav(false)"
+        class="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
+      <a href="{% url 'home' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 {% if request.path == '/' %}bg-primary/10 font-bold text-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined">home</span><span>Home</span>
+      </a>
+      <a href="{% url 'products' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 {% if '/products/' in request.path %}bg-primary/10 font-bold text-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined">storefront</span><span>Products</span>
+      </a>
+      <button type="button" onclick="toggleMobileSideNav(false); AramCart.openDrawer()"
+        class="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-on-surface-variant hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-primary">shopping_cart</span>
+        <span class="flex-1">Cart</span>
+        <span id="mobile-cart-badge" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">0</span>
+      </button>
+      <a href="{% url 'my_orders' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 {% if '/orders/' in request.path and not 'checkout' in request.path %}bg-primary/10 font-bold text-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined">receipt_long</span><span>Orders</span>
+      </a>
+      {% if request.user.is_authenticated %}
+      <a href="{% url 'customer_account' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 text-on-surface-variant hover:bg-surface-container-low">
+        <span class="material-symbols-outlined">account_circle</span><span>Account</span>
+      </a>
+      {% else %}
+      <a href="{% url 'customer_login' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 text-on-surface-variant hover:bg-surface-container-low">
+        <span class="material-symbols-outlined">login</span><span>Sign In</span>
+      </a>
+      {% endif %}
+    </div>
   </nav>
-  <div class="h-16 md:hidden"></div>
+
+  <script>
+    function toggleMobileSideNav(open) {
+      const nav = document.getElementById('mobileSideNav');
+      const backdrop = document.getElementById('mobileSideNavBackdrop');
+      const toggle = document.getElementById('mobileSideNavToggle');
+      if (!nav || !backdrop || !toggle) return;
+
+      nav.classList.toggle('-translate-x-full', !open);
+      nav.classList.toggle('translate-x-0', open);
+      backdrop.classList.toggle('opacity-0', !open);
+      backdrop.classList.toggle('pointer-events-none', !open);
+      backdrop.classList.toggle('opacity-100', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      nav.setAttribute('aria-hidden', String(!open));
+      document.body.classList.toggle('overflow-hidden', open);
+
+      if (open) {
+        nav.querySelector('button[aria-label="Close navigation menu"]')?.focus();
+      } else {
+        toggle.focus();
+      }
+    }
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        const nav = document.getElementById('mobileSideNav');
+        if (nav && !nav.classList.contains('-translate-x-full')) {
+          toggleMobileSideNav(false);
+        }
+      }
+    });
+  </script>
 
   <!-- GLOBAL ARAMCART JAVASCRIPT ENGINE -->
   <script>
