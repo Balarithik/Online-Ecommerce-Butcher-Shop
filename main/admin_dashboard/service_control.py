@@ -51,8 +51,9 @@ def _send_admin_alert(service, service_name, percent, count, limit, paused=False
     ExternalServiceEvent.objects.create(service=service, action='admin_usage_alert', result='success' if sent else 'failed', detail='Administrator alert sent.' if sent else 'Configure API_ALERT_PHONE and an approved alert template.')
 
 def reserve_request(service, action, *, essential=False):
-    """Count one billable request before calling a provider; fail closed when paused."""
     ensure_service_controls()
+    blocked_message = None
+    allowed_count = None
     with transaction.atomic():
         control = ExternalServiceControl.objects.select_for_update().get(service=service)
         today = timezone.localdate()
@@ -60,39 +61,31 @@ def reserve_request(service, action, *, essential=False):
             control.usage_count = 0
             control.usage_period = today.replace(day=1)
             control.paused_automatically = False
-            control.pause_reason = ""
+            control.pause_reason = ''
             control.last_alert_level = 0
         if not control.enabled or (control.paused_automatically and not (essential and control.allow_essential)):
-            ExternalServiceEvent.objects.create(
-                service=service, action=action, result="blocked", essential=essential,
-                detail=control.pause_reason or "Service disabled by administrator.",
-            )
-            raise ServicePaused(f"{control.get_service_display()} is paused by API usage controls.")
-        if control.monthly_free_limit:
-            projected = control.usage_count + 1
-            percent = projected * 100 / control.monthly_free_limit
-            if percent >= control.pause_percent and not essential:
-                control.paused_automatically = True
-                control.pause_reason = f"Automatic pause at {control.usage_count}/{control.monthly_free_limit} requests."
-                control.last_alert_level = 100
-                control.save()
-                transaction.on_commit(lambda: _send_admin_alert(service, control.get_service_display(), int(control.usage_count * 100 / control.monthly_free_limit), control.usage_count, control.monthly_free_limit, True))
-                ExternalServiceEvent.objects.create(
-                    service=service, action=action, result="blocked", essential=False,
-                    detail=control.pause_reason,
-                )
-                raise ServicePaused(f"{control.get_service_display()} reached its automatic pause threshold.")
-        control.usage_count += 1
+            blocked_message = control.pause_reason or 'Service disabled by administrator.'
+            ExternalServiceEvent.objects.create(service=service, action=action, result='blocked', essential=essential, detail=blocked_message)
+        elif control.monthly_free_limit and (control.usage_count + 1) * 100 / control.monthly_free_limit >= control.pause_percent and not (essential and control.allow_essential):
+            control.paused_automatically = True
+            control.pause_reason = 'Automatic pause at {} of {} configured monthly units.'.format(control.usage_count, control.monthly_free_limit)
+            control.last_alert_level = 100
+            blocked_message = control.pause_reason
+            ExternalServiceEvent.objects.create(service=service, action=action, result='blocked', essential=essential, detail=blocked_message)
+            transaction.on_commit(lambda: _send_admin_alert(service, control.get_service_display(), int((control.usage_count + 1) * 100 / control.monthly_free_limit), control.usage_count, control.monthly_free_limit, True))
+        else:
+            control.usage_count += 1
+            allowed_count = control.usage_count
+            ExternalServiceEvent.objects.create(service=service, action=action, result='allowed', essential=essential)
+            if control.monthly_free_limit:
+                percent = int(control.usage_count * 100 / control.monthly_free_limit)
+                if percent >= control.warning_percent and control.last_alert_level < control.warning_percent:
+                    control.last_alert_level = control.warning_percent
+                    transaction.on_commit(lambda: _send_admin_alert(service, control.get_service_display(), percent, control.usage_count, control.monthly_free_limit, False))
         control.save()
-        ExternalServiceEvent.objects.create(service=service, action=action, result="allowed", essential=essential)
-        if control.monthly_free_limit:
-            percent = int(control.usage_count * 100 / control.monthly_free_limit)
-            if percent >= control.warning_percent and control.last_alert_level < control.warning_percent:
-                control.last_alert_level = control.warning_percent
-                control.save(update_fields=["last_alert_level", "updated_at"])
-                transaction.on_commit(lambda: _send_admin_alert(service, control.get_service_display(), percent, control.usage_count, control.monthly_free_limit, False))
-        return control.usage_count
-
+    if blocked_message:
+        raise ServicePaused('{}: {}'.format(control.get_service_display(), blocked_message))
+    return allowed_count
 
 def record_result(service, action, success, detail=""):
     ExternalServiceEvent.objects.create(
