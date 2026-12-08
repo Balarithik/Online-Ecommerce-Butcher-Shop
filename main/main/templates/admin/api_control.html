@@ -34,6 +34,7 @@
         <label class="text-xs font-semibold">Auto-pause %<input type="number" min="2" max="100" name="pause_percent" value="{{ item.pause_percent }}" class="mt-1 w-full rounded-lg border-slate-200 text-sm"></label>
         <div class="flex items-end gap-2 lg:col-span-3"><button class="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">Save controls</button></div>
       </form>
+      <form method="post" action="{% url 'admin_api_service_test' item.service %}" class="mt-2 inline-block">{% csrf_token %}<button class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">Test connection</button></form>
       {% if item.paused_automatically or not item.enabled %}<form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="service" value="{{ item.service }}"><input type="hidden" name="action" value="resume"><button class="rounded-lg border border-primary px-4 py-2 text-xs font-bold text-primary">Administrator: Resume service</button></form>{% endif %}
     </section>
     {% endfor %}
