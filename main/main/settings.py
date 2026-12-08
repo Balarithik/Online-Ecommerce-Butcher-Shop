@@ -127,6 +127,13 @@ WHATSAPP_TEMPLATE_LANGUAGE = os.environ.get('WHATSAPP_TEMPLATE_LANGUAGE', 'en').
 WHATSAPP_GRAPH_API_VERSION = os.environ.get('WHATSAPP_GRAPH_API_VERSION', 'v22.0').strip()
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY", "").strip()
 MSG91_SMS_TEMPLATE_ID = os.environ.get("MSG91_SMS_TEMPLATE_ID", "").strip()
+
+# Server-side Google Maps Routes API credentials and fixed shop origin.
+GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
+DELIVERY_SHOP_ADDRESS = os.environ.get(
+    "DELIVERY_SHOP_ADDRESS",
+    "Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India",
+).strip()
 ORDER_NOTIFICATION_COUNTRY_CODE = ''.join(
     character for character in os.environ.get("ORDER_NOTIFICATION_COUNTRY_CODE", "91")
     if character.isdigit()

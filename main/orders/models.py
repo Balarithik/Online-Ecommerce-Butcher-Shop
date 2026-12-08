@@ -41,6 +41,11 @@ class Order(models.Model):
         blank=True,
         validators=[MinValueValidator(Decimal('-180')), MaxValueValidator(Decimal('180'))],
     )
+    delivery_distance_km = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    delivery_charge = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    delivery_pricing_status = models.CharField(max_length=20, choices=[('pending', 'Pending'), ('quoted', 'Quoted'), ('manual_review', 'Manual review')], default='pending')
+    delivery_review_note = models.CharField(max_length=255, blank=True)
+
     instructions = models.TextField(null=True, blank=True)
     delivery_slot = models.CharField(max_length=100, default='Express Delivery (45-60 Mins)', null=True, blank=True)
     cut_preference = models.CharField(max_length=100, default='Curry Cut (Medium)', null=True, blank=True)
@@ -52,6 +57,12 @@ class Order(models.Model):
     # turn one purchase into multiple order rows.
     placement_token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+
+    @property
+    def total_payable(self):
+        if self.delivery_charge is None:
+            return None
+        return (self.price + self.delivery_charge).quantize(Decimal('0.01'))
 
     def get_items(self):
         items = list(self.items.select_related('product').all())
@@ -165,3 +176,38 @@ class NotificationDelivery(models.Model):
 
     def __str__(self):
         return f"Order #{self.order_id} {self.channel} {self.event} ({self.status})"
+
+
+class DeliveryPricingConfig(models.Model):
+    free_delivery_enabled = models.BooleanField(default=False, help_text='Enable free delivery when the order subtotal reaches the configured minimum.')
+    free_delivery_minimum_order = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), validators=[MinValueValidator(Decimal('0.00'))], help_text='Minimum product subtotal for free delivery. Used only when free delivery is enabled.')
+    manual_review_distance_km = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('20.00'), validators=[MinValueValidator(Decimal('0.01'))], help_text='Distances above this limit are flagged as outside the standard delivery zone.')
+
+    class Meta:
+        verbose_name = 'Delivery pricing settings'
+        verbose_name_plural = 'Delivery pricing settings'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'Lakshmi Broliers delivery pricing'
+
+
+class DeliveryRateSlab(models.Model):
+    min_distance_km = models.DecimalField(max_digits=6, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
+    max_distance_km = models.DecimalField(max_digits=6, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    delivery_charge = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
+
+    class Meta:
+        ordering = ('min_distance_km',)
+        verbose_name = 'Delivery distance slab'
+        verbose_name_plural = 'Delivery distance slabs'
+        constraints = [
+            models.CheckConstraint(condition=models.Q(max_distance_km__gt=models.F('min_distance_km')), name='delivery_slab_max_gt_min'),
+            models.UniqueConstraint(fields=('min_distance_km',), name='unique_delivery_slab_start'),
+        ]
+
+    def __str__(self):
+        return f'{self.min_distance_km}–{self.max_distance_km} km: ₹{self.delivery_charge}'

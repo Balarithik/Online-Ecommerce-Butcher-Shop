@@ -27,6 +27,18 @@ class CustomerOrderSecurityTests(TestCase):
             name="Bob", mobile="9876543210", location="Bob address",
             quantity=Decimal("1.000"), price=Decimal("200.00"),
         )
+        self.delivery_quote_patcher = patch(
+            "orders.views.calculate_delivery_quote",
+            return_value={
+                "distance_km": Decimal("1.50"),
+                "delivery_charge": Decimal("20.00"),
+                "status": "quoted",
+                "review_note": "",
+                "message": "Delivery charge calculated from Google Maps road distance.",
+            },
+        )
+        self.delivery_quote_patcher.start()
+        self.addCleanup(self.delivery_quote_patcher.stop)
 
     def test_order_history_requires_authentication(self):
         response = self.client.get(reverse("my_orders"))

@@ -1,14 +1,17 @@
 import re
+import json
 from unittest.mock import patch
 
 from django.test import TestCase, Client, override_settings
+from django.core.cache import cache
 from django.urls import reverse
 from django.contrib.auth.models import User
 from store.models import Products, StorePricing
 from orders.models import Cart, CartItem, Order
 from orders.forms import OrderForm
 from orders.notifications import enqueue_order_event, deliver_notification
-from orders.models import NotificationDelivery
+from orders.models import NotificationDelivery, DeliveryPricingConfig, DeliveryRateSlab
+from orders.delivery import calculate_delivery_quote
 from home.models import CustomerAddress
 from decimal import Decimal
 
@@ -36,6 +39,18 @@ class OrderTestCase(TestCase):
             password="userpassword",
             email="user@test.com"
         )
+        self.delivery_quote_patcher = patch(
+            "orders.views.calculate_delivery_quote",
+            return_value={
+                "distance_km": Decimal("1.50"),
+                "delivery_charge": Decimal("20.00"),
+                "status": "quoted",
+                "review_note": "",
+                "message": "Delivery charge calculated from Google Maps road distance.",
+            },
+        )
+        self.delivery_quote_patcher.start()
+        self.addCleanup(self.delivery_quote_patcher.stop)
 
     def test_order_form_valid(self):
         # Test OrderForm validation
@@ -145,7 +160,8 @@ class OrderTestCase(TestCase):
             'address': '9837 unknown city',
             'instructions': 'None',
             'quantity': '2.5',
-            'price': '10.0'  # Try to set a fake low price of ₹10
+            'price': '10.0',  # Try to set a fake low price of ₹10
+            'delivery_charge': '0.00',  # Browser-submitted delivery fees must also be ignored.
         }
         url = reverse('Orders', kwargs={'product_id': self.product.id})
         response = client.post(url, post_data, follow=True)
@@ -155,6 +171,9 @@ class OrderTestCase(TestCase):
         order = Order.objects.latest('order_id')
         self.assertEqual(order.price, Decimal('500.00'))
         self.assertEqual(order.product_name, "Test Chicken")
+        self.assertEqual(order.delivery_distance_km, Decimal('1.50'))
+        self.assertEqual(order.delivery_charge, Decimal('20.00'))
+        self.assertEqual(order.total_payable, Decimal('520.00'))
         self.assertTrue(NotificationDelivery.objects.filter(
             order=order, channel='email', event='order_placed', status='pending'
         ).exists())
@@ -495,9 +514,126 @@ class OrderTestCase(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('payment_method', form.errors)
 
+    def test_checkout_removes_cut_style_and_displays_delivery_quote(self):
+        self.client.force_login(self.normal_user)
+        response = self.client.get(reverse('Checkout_direct', args=[self.product.id, '1']))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'delivery_quote_message')
+        self.assertNotContains(response, 'Butchery & Cut Style')
+        self.assertNotContains(response, 'cutSelector')
+
+    def test_delivery_quote_endpoint_returns_server_calculated_charge(self):
+        self.client.force_login(self.normal_user)
+        response = self.client.post(
+            reverse('delivery_quote_api'),
+            data=json.dumps({
+                'address': '12/4 Main Road, Uchipuli, Ramanathapuram 623534',
+                'quantity': '1.000',
+                'product_id': self.product.id,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['delivery_charge'], '20.00')
+        self.assertEqual(response.json()['distance_km'], '1.50')
+        self.assertEqual(response.json()['total'], '220.00')
+
+    def test_delivery_quote_endpoint_requires_authentication(self):
+        response = self.client.post(
+            reverse('delivery_quote_api'),
+            data=json.dumps({'address': '12/4 Main Road, Uchipuli'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 401)
+
     def test_checkout_marks_upi_as_coming_soon_and_posts_cod_field(self):
         self.client.force_login(self.normal_user)
         response = self.client.get(reverse('Checkout_direct', args=[self.product.id, '1']))
         self.assertContains(response, 'name="payment_method"')
         self.assertContains(response, 'Coming soon')
         self.assertContains(response, 'disabled')
+
+
+
+@override_settings(
+    GOOGLE_MAPS_API_KEY="test-google-maps-key",
+    DELIVERY_SHOP_ADDRESS="Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India",
+)
+class DeliveryPricingServiceTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.config = DeliveryPricingConfig.objects.get_or_create(pk=1)[0]
+
+    def tearDown(self):
+        cache.clear()
+
+    @patch("orders.delivery.requests.post")
+    def test_google_routes_distance_is_cached_and_uses_minimal_field_mask(self, post):
+        response = post.return_value
+        response.json.return_value = {"routes": [{"distanceMeters": 1500}]}
+        response.raise_for_status.return_value = None
+
+        first = calculate_delivery_quote("12/4 Main Road, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
+        second = calculate_delivery_quote("12/4 Main Road, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
+
+        self.assertEqual(first["distance_km"], Decimal("1.50"))
+        self.assertEqual(first["delivery_charge"], Decimal("20.00"))
+        self.assertEqual(second, first)
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(post.call_args.kwargs["headers"]["X-Goog-FieldMask"], "routes.distanceMeters")
+        self.assertEqual(post.call_args.kwargs["json"]["travelMode"], "DRIVE")
+
+    @patch("orders.delivery.requests.post")
+    def test_distance_slab_boundary_uses_next_slab_after_two_km(self, post):
+        response = post.return_value
+        response.json.return_value = {"routes": [{"distanceMeters": 2001}]}
+        response.raise_for_status.return_value = None
+
+        quote = calculate_delivery_quote("Address just over two km", Decimal("200.00"))
+
+        self.assertEqual(quote["distance_km"], Decimal("2.01"))
+        self.assertEqual(quote["delivery_charge"], Decimal("30.00"))
+
+    @patch("orders.delivery.requests.post")
+    def test_distance_between_twelve_and_twenty_km_requires_manual_fee_confirmation(self, post):
+        response = post.return_value
+        response.json.return_value = {"routes": [{"distanceMeters": 15000}]}
+        response.raise_for_status.return_value = None
+
+        quote = calculate_delivery_quote("Address 15 km away", Decimal("200.00"))
+
+        self.assertEqual(quote["status"], "manual_review")
+        self.assertIsNone(quote["delivery_charge"])
+        self.assertIn("No automatic delivery rate", quote["review_note"])
+
+    @patch("orders.delivery.requests.post")
+    def test_distance_beyond_twenty_km_is_flagged_outside_standard_delivery_radius(self, post):
+        response = post.return_value
+        response.json.return_value = {"routes": [{"distanceMeters": 21000}]}
+        response.raise_for_status.return_value = None
+
+        quote = calculate_delivery_quote("Address 21 km away", Decimal("200.00"))
+
+        self.assertEqual(quote["status"], "manual_review")
+        self.assertIsNone(quote["delivery_charge"])
+        self.assertIn("beyond the standard 20.00 km", quote["review_note"])
+
+    @patch("orders.delivery.requests.post")
+    def test_admin_enabled_free_delivery_respects_minimum_order_value(self, post):
+        self.config.free_delivery_enabled = True
+        self.config.free_delivery_minimum_order = Decimal("500.00")
+        self.config.save()
+        response = post.return_value
+        response.json.return_value = {"routes": [{"distanceMeters": 3000}]}
+        response.raise_for_status.return_value = None
+
+        quote = calculate_delivery_quote("Address 3 km away", Decimal("600.00"))
+
+        self.assertEqual(quote["delivery_charge"], Decimal("0.00"))
+        self.assertEqual(quote["status"], "quoted")
+
+    def test_missing_google_maps_key_fails_closed(self):
+        from django.test import override_settings
+        with override_settings(GOOGLE_MAPS_API_KEY=""):
+            with self.assertRaises(Exception):
+                calculate_delivery_quote("12 Main Road, Uchipuli", Decimal("200.00"))

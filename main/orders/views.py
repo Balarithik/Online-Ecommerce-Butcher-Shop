@@ -16,6 +16,7 @@ from home.forms import CustomerFeedbackForm
 from store.models import Products, get_common_price
 from .models import Order, Cart, CartItem, OrderItem
 from .notifications import enqueue_order_event
+from .delivery import DeliveryQuoteError, calculate_delivery_quote
 
 
 def get_or_create_cart(request, merge_session_key=None):
@@ -218,6 +219,52 @@ def cart_view(request):
     })
 
 
+def _checkout_subtotal(request, product_id=None, quantity=Decimal("1.000")):
+    cart = get_or_create_cart(request)
+    cart_items = list(cart.items.select_related("product").filter(product__is_available=True))
+    if cart_items:
+        subtotal = sum((item.subtotal for item in cart_items), Decimal("0.00"))
+    else:
+        product = get_object_or_404(Products, id=product_id, is_available=True)
+        subtotal = (get_common_price() * quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return cart, cart_items, subtotal
+
+
+@require_POST
+def delivery_quote_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Please sign in to calculate delivery."}, status=401)
+
+    try:
+        try:
+            data = json.loads(request.body or "{}")
+        except (TypeError, ValueError):
+            data = request.POST
+        address = str(data.get("address", "")).strip()
+        if len(address) < 10:
+            return JsonResponse({"error": "Enter a complete delivery address."}, status=400)
+        quantity = _cart_quantity(data.get("quantity", "1"))
+        product_id = data.get("product_id")
+        _, _, subtotal = _checkout_subtotal(request, product_id, quantity)
+        quote = calculate_delivery_quote(address, subtotal)
+    except ValueError:
+        return JsonResponse({"error": "Invalid quantity."}, status=400)
+    except DeliveryQuoteError as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+
+    charge = quote["delivery_charge"]
+    total = None if charge is None else (subtotal + charge).quantize(Decimal("0.01"))
+    return JsonResponse({
+        "distance_km": str(quote["distance_km"]),
+        "delivery_charge": None if charge is None else str(charge),
+        "subtotal": str(subtotal),
+        "total": None if total is None else str(total),
+        "status": quote["status"],
+        "review_note": quote["review_note"],
+        "message": quote["message"],
+    })
+
+
 def Checkout(request, product_id=None, qty='1'):
     # REQUIRE SIGN IN TO ORDER (Requirement 4)
     if not request.user.is_authenticated:
@@ -278,6 +325,7 @@ def Checkout(request, product_id=None, qty='1'):
         'selected_address': selected_address,
         'cart': cart,
         'order_token': uuid.uuid4(),
+        'delivery_quote_url': reverse('delivery_quote_api'),
     })
 
 
@@ -310,7 +358,7 @@ def Orders(request, product_id):
         instructions = form.cleaned_data.get('instructions', '').strip()
         quantity = form.cleaned_data.get('quantity', Decimal('1.000'))
         delivery_slot = form.cleaned_data.get('delivery_slot', 'Express Delivery (45-60 Mins)')
-        cut_preference = form.cleaned_data.get('cut_preference', 'Curry Cut (Medium)')
+        cut_preference = form.cleaned_data.get('cut_preference') or 'Curry Cut (Medium)'
         payment_method = form.cleaned_data.get('payment_method', 'Cash on Delivery')
         
         product = Products.objects.filter(id=product_id, is_available=True).first()
@@ -319,6 +367,23 @@ def Orders(request, product_id):
         
         product_name = product.name
         price = (get_common_price() * quantity).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        cart, cart_items, delivery_subtotal = _checkout_subtotal(request, product_id, quantity)
+        try:
+            delivery_quote = calculate_delivery_quote(location, delivery_subtotal)
+        except DeliveryQuoteError as exc:
+            messages.error(request, str(exc))
+            saved_addresses = request.user.saved_addresses.all()
+            if saved_address_id:
+                selected_address = saved_addresses.filter(pk=saved_address_id).first()
+            return render(request, 'orders/checkout.html', {
+                'product': product,
+                'form': form,
+                'qty': request.POST.get('quantity', '1'),
+                'saved_addresses': saved_addresses,
+                'selected_address': selected_address,
+                'order_token': request.POST.get('order_token', uuid.uuid4()),
+                'delivery_quote_url': reverse('delivery_quote_api'),
+            }, status=503)
 
         raw_token = request.POST.get('order_token', '')
         try:
@@ -339,6 +404,10 @@ def Orders(request, product_id):
             'product_id': product_id,
             'quantity': quantity,
             'price': price,
+            'delivery_distance_km': delivery_quote['distance_km'],
+            'delivery_charge': delivery_quote['delivery_charge'],
+            'delivery_pricing_status': delivery_quote['status'],
+            'delivery_review_note': delivery_quote['review_note'],
             'status': 'pending',
             'whatsapp_opt_in': bool(request.POST.get('whatsapp_opt_in')),
             'sms_opt_in': bool(request.POST.get('sms_opt_in')),
@@ -362,8 +431,6 @@ def Orders(request, product_id):
                 CustomerProfile.objects.filter(user=request.user).update(
                     number_of_orders=F('number_of_orders') + 1
                 )
-                cart = get_or_create_cart(request)
-                cart_items = list(cart.items.select_related('product').all())
                 if cart_items:
                     for c_item in cart_items:
                         OrderItem.objects.create(
@@ -419,6 +486,7 @@ def Orders(request, product_id):
         'saved_addresses': saved_addresses,
         'selected_address': selected_address,
         'order_token': request.POST.get('order_token', uuid.uuid4()),
+        'delivery_quote_url': reverse('delivery_quote_api'),
     }, status=400)
 
 
