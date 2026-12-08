@@ -160,7 +160,8 @@ class OrderTestCase(TestCase):
             'address': '9837 unknown city',
             'instructions': 'None',
             'quantity': '2.5',
-            'price': '10.0'  # Try to set a fake low price of ₹10
+            'price': '10.0',  # Try to set a fake low price of ₹10
+            'delivery_charge': '0.00',  # Browser-submitted delivery fees must also be ignored.
         }
         url = reverse('Orders', kwargs={'product_id': self.product.id})
         response = client.post(url, post_data, follow=True)
