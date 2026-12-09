@@ -518,11 +518,11 @@ class DeliveryPricingServiceTests(TestCase):
     def test_city_level_destination_uses_locality_and_district_not_house_address(self):
         self.assertEqual(
             city_level_destination("12/4 Main Road, Near Bus Stand, Uchipuli, Ramanathapuram 623534"),
-            "Uchipuli, Ramanathapuram 623534, Tamil Nadu, India",
+            "Uchipuli, Ramanathapuram, Tamil Nadu, India",
         )
         self.assertEqual(
             city_level_destination("12 Main Road, Chennai, Tamil Nadu 600001"),
-            "Chennai, Tamil Nadu 600001, Tamil Nadu, India",
+            "Chennai, Tamil Nadu, India",
         )
 
     @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
