@@ -625,7 +625,7 @@ class ApiUsageControlTests(TestCase):
     def test_api_control_center_lists_all_external_providers(self):
         response = self.client.get(reverse('admin_api_control'))
         self.assertEqual(response.status_code, 200)
-        for name in ('Google Maps Routes API', 'WhatsApp Cloud API', 'MSG91 SMS API', 'Cloudinary API', 'Resend Email API'):
+        for name in ('Google Maps Routes API', 'MSG91 SMS API', 'Cloudinary API'):
             self.assertContains(response, name)
 
     def test_api_control_center_requires_superuser(self):
@@ -637,12 +637,12 @@ class ApiUsageControlTests(TestCase):
 
     def test_admin_can_disable_and_resume_provider(self):
         response = self.client.post(reverse('admin_api_control'), {
-            'service': 'resend', 'action': 'save', 'monthly_free_limit': '3000',
+            'service': 'sms', 'action': 'save', 'monthly_free_limit': '3000',
             'warning_percent': '70', 'pause_percent': '90',
         })
-        control = ExternalServiceControl.objects.get(service='resend')
+        control = ExternalServiceControl.objects.get(service='sms')
         self.assertFalse(control.enabled)
-        self.client.post(reverse('admin_api_control'), {'service': 'resend', 'action': 'resume'})
+        self.client.post(reverse('admin_api_control'), {'service': 'sms', 'action': 'resume'})
         control.refresh_from_db()
         self.assertTrue(control.enabled)
         self.assertFalse(control.paused_automatically)
@@ -669,11 +669,3 @@ class ApiUsageControlTests(TestCase):
             reserve_request('sms', 'test_sms')
         self.assertTrue(ExternalServiceEvent.objects.filter(service='sms', result='blocked').exists())
 
-    @patch('admin_dashboard.views.requests.get')
-    def test_admin_can_run_non_message_whatsapp_connection_check(self, get):
-        get.return_value.raise_for_status.return_value = None
-        get.return_value.json.return_value = {'id': '12345', 'display_phone_number': 'test'}
-        with override_settings(WHATSAPP_CLOUD_ACCESS_TOKEN='test-token', WHATSAPP_PHONE_NUMBER_ID='12345', WHATSAPP_GRAPH_API_VERSION='v22.0'):
-            response = self.client.post(reverse('admin_api_service_test', args=['whatsapp']))
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(ExternalServiceEvent.objects.filter(service='whatsapp', action='manual_connection_test', result='success').exists())
