@@ -34,7 +34,7 @@ def city_level_destination(destination_address):
     }
     parts = []
     for raw in str(destination_address or "").split(","):
-        part = re.sub(r"\\b\\d{6}\\b", "", raw).strip(" -#")
+        part = re.sub(r"\b\d{6}\b", "", raw).strip(" -#")
         normalized = " ".join(part.casefold().split())
         if normalized and normalized not in {"india", "tamil nadu", "tn"}:
             parts.append(part)
@@ -44,7 +44,7 @@ def city_level_destination(destination_address):
     district_index = next((index for index in range(len(normalized) - 1, -1, -1) if normalized[index] in district_names), None)
     if district_index is not None and district_index > 0:
         locality = parts[district_index - 1]
-        if re.search(r"\\d|\\b(road|rd|street|st|lane|door|flat|house|plot)\\b", locality, re.I):
+        if re.search(r"\d|\b(road|rd|street|st|lane|door|flat|house|plot)\b", locality, re.I):
             selected = [parts[district_index]]
         else:
             selected = [locality, parts[district_index]]
