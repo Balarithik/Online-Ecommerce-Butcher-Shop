@@ -5,10 +5,8 @@ from django.utils import timezone
 class ExternalServiceControl(models.Model):
     SERVICE_CHOICES = [
         ("google_maps", "Google Maps Routes API"),
-        ("whatsapp", "WhatsApp Cloud API"),
         ("sms", "MSG91 SMS API"),
         ("cloudinary", "Cloudinary API"),
-        ("resend", "Resend Email API"),
     ]
     service = models.CharField(max_length=20, choices=SERVICE_CHOICES, unique=True)
     enabled = models.BooleanField(default=True)
