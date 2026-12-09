@@ -16,7 +16,7 @@ from home.forms import CustomerFeedbackForm
 from store.models import Products, get_common_price
 from .models import Order, Cart, CartItem, OrderItem
 from .notifications import enqueue_order_event
-from .delivery import DeliveryQuoteError, calculate_delivery_quote
+from .delivery import calculate_delivery_quote
 
 
 def get_or_create_cart(request, merge_session_key=None):
@@ -234,33 +234,30 @@ def _checkout_subtotal(request, product_id=None, quantity=Decimal("1.000")):
 def delivery_quote_api(request):
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Please sign in to calculate delivery."}, status=401)
-
     try:
         try:
             data = json.loads(request.body or "{}")
         except (TypeError, ValueError):
             data = request.POST
-        address = str(data.get("address", "")).strip()
-        if len(address) < 10:
-            return JsonResponse({"error": "Enter a complete delivery address."}, status=400)
+        village_city = str(data.get("village_city", "")).strip()
+        if not village_city:
+            return JsonResponse({"error": "Enter your village or city."}, status=400)
         quantity = _cart_quantity(data.get("quantity", "1"))
         product_id = data.get("product_id")
         _, _, subtotal = _checkout_subtotal(request, product_id, quantity)
-        quote = calculate_delivery_quote(address, subtotal)
-    except ValueError:
-        return JsonResponse({"error": "Invalid quantity."}, status=400)
-    except DeliveryQuoteError as exc:
-        return JsonResponse({"error": str(exc)}, status=503)
+        quote = calculate_delivery_quote(village_city, subtotal)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc) or "Invalid quantity."}, status=400)
 
     charge = quote["delivery_charge"]
-    total = None if charge is None else (subtotal + charge).quantize(Decimal("0.01"))
+    total = (subtotal + charge).quantize(Decimal("0.01"))
     return JsonResponse({
-        "distance_km": None if quote["distance_km"] is None else str(quote["distance_km"]),
-        "delivery_charge": None if charge is None else str(charge),
+        "distance_km": None,
+        "delivery_charge": str(charge),
         "subtotal": str(subtotal),
-        "total": None if total is None else str(total),
-        "status": quote["status"],
-        "review_note": quote["review_note"],
+        "total": str(total),
+        "status": "quoted",
+        "review_note": "",
         "message": quote["message"],
     })
 
@@ -305,6 +302,7 @@ def Checkout(request, product_id=None, qty='1'):
         initial_data['name'] = selected_address.recipient_name
         initial_data['mobile'] = selected_address.mobile
         initial_data['address'] = selected_address.formatted_address
+        initial_data['village_city'] = selected_address.village_city
     else:
         last_order = Order.objects.filter(user=request.user).order_by('-order_id').first()
         if last_order:
@@ -347,6 +345,7 @@ def Orders(request, product_id):
         order_data['name'] = selected_address.recipient_name
         order_data['mobile'] = selected_address.mobile
         order_data['address'] = selected_address.formatted_address
+        order_data['village_city'] = selected_address.village_city
     elif request.user.saved_addresses.exists() and not order_data.get('address'):
         return HttpResponseBadRequest("Choose a saved address or enter a manual delivery address.")
 
@@ -355,6 +354,7 @@ def Orders(request, product_id):
         name = form.cleaned_data.get('name', '').strip()
         mobile = form.cleaned_data.get('mobile', '').strip()
         location = form.cleaned_data.get('address', '').strip()
+        village_city = form.cleaned_data.get('village_city', '').strip()
         instructions = form.cleaned_data.get('instructions', '').strip()
         quantity = form.cleaned_data.get('quantity', Decimal('1.000'))
         delivery_slot = form.cleaned_data.get('delivery_slot', 'Express Delivery (45-60 Mins)')
@@ -369,8 +369,8 @@ def Orders(request, product_id):
         price = (get_common_price() * quantity).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         cart, cart_items, delivery_subtotal = _checkout_subtotal(request, product_id, quantity)
         try:
-            delivery_quote = calculate_delivery_quote(location, delivery_subtotal)
-        except DeliveryQuoteError as exc:
+            delivery_quote = calculate_delivery_quote(village_city, delivery_subtotal)
+        except ValueError as exc:
             messages.error(request, str(exc))
             saved_addresses = request.user.saved_addresses.all()
             if saved_address_id:
@@ -397,6 +397,7 @@ def Orders(request, product_id):
             'name': name,
             'mobile': mobile,
             'location': location,
+            'delivery_city': village_city,
             'instructions': instructions,
             'delivery_slot': delivery_slot,
             'cut_preference': cut_preference,
@@ -461,6 +462,7 @@ def Orders(request, product_id):
                         recipient_name=name,
                         mobile=mobile,
                         address=location,
+                        village_city=village_city,
                         is_default=True,
                     )
 
