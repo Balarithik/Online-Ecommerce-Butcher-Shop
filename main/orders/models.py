@@ -27,6 +27,7 @@ class Order(models.Model):
     # This is the order-line total at purchase time, not the product's live price.
     price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
     location = models.CharField(max_length=500, null=True, blank=True)
+    delivery_city = models.CharField(max_length=120, blank=True)
     latitude = models.DecimalField(
         max_digits=9,
         decimal_places=6,
