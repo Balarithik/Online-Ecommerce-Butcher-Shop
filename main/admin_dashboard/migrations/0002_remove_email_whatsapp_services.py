@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
             name="service",
             field=models.CharField(
                 choices=[
-                    ("google_maps", "Google Maps Routes API"),
+                    ("osrm", "OpenStreetMap / OSRM Routing"),
                     ("sms", "MSG91 SMS API"),
                     ("cloudinary", "Cloudinary API"),
                 ],
