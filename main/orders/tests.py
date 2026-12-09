@@ -346,7 +346,7 @@ class OrderTestCase(TestCase):
         self.assertEqual(NotificationDelivery.objects.count(), 1)
         self.assertEqual(NotificationDelivery.objects.get().channel, 'sms')
 
-    def test_sms_notification_is_queued_only_after_explicit_consent(self):
+    def test_sms_notification_is_queued_when_customer_keeps_updates_enabled(self):
         order = Order.objects.create(
             user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
             name='Test User', mobile='9876543210', location='1 Test Street',
@@ -362,7 +362,6 @@ class OrderTestCase(TestCase):
         MSG91_AUTH_KEY='msg91-test-key',
         MSG91_SMS_TEMPLATE_ID='approved-template-id',
         ORDER_NOTIFICATION_COUNTRY_CODE='91',
-        NOTIFICATION_SITE_URL='https://example.com',
     )
     @patch('orders.notifications.requests.post')
     def test_msg91_sms_delivery_uses_approved_template_variables(self, post):
