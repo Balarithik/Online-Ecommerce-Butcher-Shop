@@ -569,24 +569,13 @@ def admin_api_service_test(request, service):
         messages.error(request, 'This integration has been removed.')
         return redirect('admin_api_control')
     try:
-        if service == 'google_maps':
-            if not settings.GOOGLE_MAPS_API_KEY:
-                raise RuntimeError('GOOGLE_MAPS_API_KEY is not configured.')
-            if not settings.DELIVERY_SHOP_ADDRESS:
-                raise RuntimeError('DELIVERY_SHOP_ADDRESS is not configured.')
-            # Use a real, nearby destination rather than routing the shop to itself.
-            # This verifies that Routes API can calculate a useful driving distance.
-            payload = {
-                'origin': {'address': settings.DELIVERY_SHOP_ADDRESS},
-                'destination': {'address': 'Ramanathapuram, Tamil Nadu, India'},
-                'travelMode': 'DRIVE',
-                'routingPreference': 'TRAFFIC_UNAWARE',
-                'regionCode': 'IN',
-                'languageCode': 'en-IN',
-                'units': 'METRIC',
-            }
-            response = None
-            reserve_request(service, 'manual_connection_test', essential=False)
+        if service == 'osrm':
+            from orders.delivery import get_osrm_road_distance_km
+            distance_km = get_osrm_road_distance_km('Ramanathapuram, Ramanathapuram, Tamil Nadu, India')
+            record_result(service, 'manual_connection_test', True, 'OSRM returned a driving distance to Ramanathapuram.')
+            messages.success(request, 'OpenStreetMap / OSRM test passed. Driving distance to Ramanathapuram: {:.2f} km.'.format(distance_km))
+            return redirect('admin_api_control')
+        reserve_request(service, 'manual_connection_test', essential=False)
             response = requests.post(
                 'https://routes.googleapis.com/directions/v2:computeRoutes',
                 json=payload,
