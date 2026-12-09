@@ -162,8 +162,7 @@ class OrderTestCase(TestCase):
             'quantity': '2.5',
             'price': '10.0',  # Try to set a fake low price of ₹10
             'delivery_charge': '0.00',  # Browser-submitted delivery fees must also be ignored.
-            'email_opt_in': 'yes',
-            'sms_opt_in': '',
+            'sms_opt_in': 'yes',
         }
         url = reverse('Orders', kwargs={'product_id': self.product.id})
         response = client.post(url, post_data, follow=True)
@@ -177,7 +176,7 @@ class OrderTestCase(TestCase):
         self.assertEqual(order.delivery_charge, Decimal('20.00'))
         self.assertEqual(order.total_payable, Decimal('520.00'))
         self.assertTrue(NotificationDelivery.objects.filter(
-            order=order, channel='email', event='order_placed', status='pending'
+            order=order, channel='sms', event='order_placed', status='pending'
         ).exists())
 
     def test_admin_permissions_superuser_only(self):
@@ -313,103 +312,39 @@ class OrderTestCase(TestCase):
         self.assertEqual(order.status, 'delivered')
         self.assertEqual(Order.objects.count(), 1)
         status_delivery = NotificationDelivery.objects.get(
-            order=order, channel='email', event='delivered'
+            order=order, channel='sms', event='delivered'
         )
         self.assertEqual(status_delivery.status, 'pending')
 
-    def test_checkout_defaults_email_and_sms_notifications_to_enabled(self):
+    def test_checkout_defaults_sms_notifications_to_enabled(self):
         self.client.force_login(self.normal_user)
         response = self.client.get(reverse('Checkout_direct', args=[self.product.id, '1']))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'name="email_opt_in" value="yes" checked')
         self.assertContains(response, 'name="sms_opt_in" value="yes" checked')
+        self.assertNotContains(response, 'email_opt_in')
+        self.assertNotContains(response, 'whatsapp_opt_in')
 
-    def test_notification_enqueue_honors_email_and_sms_opt_out(self):
+    def test_notification_enqueue_respects_sms_opt_out(self):
         order = Order.objects.create(
             user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
             name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00', email_opt_in=False, sms_opt_in=False,
+            quantity='1', price='200.00', sms_opt_in=False,
         )
         enqueue_order_event(order, 'order_placed')
         self.assertFalse(NotificationDelivery.objects.filter(order=order).exists())
 
-    def test_notification_enqueue_is_idempotent_and_respects_whatsapp_consent(self):
+    def test_sms_notification_enqueue_is_idempotent(self):
         order = Order.objects.create(
             user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
             name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00', whatsapp_opt_in=False, sms_opt_in=False,
+            quantity='1', price='200.00', sms_opt_in=True,
         )
         first = enqueue_order_event(order, 'order_placed')
         second = enqueue_order_event(order, 'order_placed')
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
         self.assertEqual(NotificationDelivery.objects.count(), 1)
-        self.assertEqual(NotificationDelivery.objects.get().channel, 'email')
-
-    def test_whatsapp_delivery_is_queued_only_after_explicit_consent(self):
-        order = Order.objects.create(
-            user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
-            name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00', whatsapp_opt_in=True, sms_opt_in=False,
-        )
-        enqueue_order_event(order, 'order_placed')
-        self.assertSetEqual(
-            set(NotificationDelivery.objects.values_list('channel', flat=True)),
-            {'email', 'whatsapp'},
-        )
-
-    @override_settings(RESEND_API_KEY='re_test', RESEND_FROM_EMAIL='orders@example.com',
-                       NOTIFICATION_SITE_URL='https://example.com')
-    @patch('orders.notifications.requests.post')
-    def test_email_notification_marks_delivery_sent(self, post):
-        post.return_value.raise_for_status.return_value = None
-        post.return_value.json.return_value = {'id': 'email-test-id'}
-        order = Order.objects.create(
-            user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
-            name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00',
-        )
-        enqueue_order_event(order, 'order_placed')
-        delivery = NotificationDelivery.objects.get(channel='email')
-        self.assertTrue(deliver_notification(delivery))
-        delivery.refresh_from_db()
-        self.assertEqual(delivery.status, 'sent')
-        self.assertEqual(delivery.provider_message_id, 'email-test-id')
-        self.assertEqual(post.call_args.kwargs['json']['to'], ['user@test.com'])
-
-    @override_settings(
-        WHATSAPP_CLOUD_ACCESS_TOKEN='meta-test-token',
-        WHATSAPP_PHONE_NUMBER_ID='123456789',
-        WHATSAPP_ORDER_TEMPLATE='order_update',
-        WHATSAPP_TEMPLATE_LANGUAGE='en',
-        WHATSAPP_GRAPH_API_VERSION='v22.0',
-        ORDER_NOTIFICATION_COUNTRY_CODE='91',
-        NOTIFICATION_SITE_URL='https://example.com',
-    )
-    @patch('orders.notifications.requests.post')
-    def test_whatsapp_delivery_uses_opted_in_number_and_template_parameters(self, post):
-        post.return_value.raise_for_status.return_value = None
-        post.return_value.json.return_value = {'messages': [{'id': 'wamid-test'}]}
-        order = Order.objects.create(
-            user=self.normal_user, product_name=self.product.name, product_id=self.product.id,
-            name='Test User', mobile='9876543210', location='1 Test Street',
-            quantity='1', price='200.00', whatsapp_opt_in=True,
-        )
-        enqueue_order_event(order, 'order_placed')
-        delivery = NotificationDelivery.objects.get(channel='whatsapp')
-        self.assertTrue(deliver_notification(delivery))
-        delivery.refresh_from_db()
-        self.assertEqual(delivery.status, 'sent')
-        self.assertEqual(delivery.provider_message_id, 'wamid-test')
-        self.assertEqual(post.call_args.args[0], 'https://graph.facebook.com/v22.0/123456789/messages')
-        payload = post.call_args.kwargs['json']
-        self.assertEqual(payload['to'], '919876543210')
-        self.assertEqual(payload['template']['name'], 'order_update')
-        self.assertEqual(
-            [item['text'] for item in payload['template']['components'][0]['parameters']],
-            [str(order.order_id), 'Pending', '200.00',
-             f'https://example.com/orders/confirmation/{order.order_id}/'],
-        )
+        self.assertEqual(NotificationDelivery.objects.get().channel, 'sms')
 
     def test_sms_notification_is_queued_only_after_explicit_consent(self):
         order = Order.objects.create(
@@ -420,7 +355,7 @@ class OrderTestCase(TestCase):
         enqueue_order_event(order, 'order_placed')
         self.assertSetEqual(
             set(NotificationDelivery.objects.values_list('channel', flat=True)),
-            {'email', 'sms'},
+            {'sms'},
         )
 
     @override_settings(
@@ -467,7 +402,7 @@ class OrderTestCase(TestCase):
             quantity='1', price='200.00',
         )
         enqueue_order_event(order, 'order_placed')
-        delivery = NotificationDelivery.objects.get(channel='email')
+        delivery = NotificationDelivery.objects.get(channel='sms')
         self.assertFalse(deliver_notification(delivery))
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, 'pending')
