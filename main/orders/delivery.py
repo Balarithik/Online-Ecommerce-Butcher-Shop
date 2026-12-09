@@ -22,6 +22,10 @@ class DeliveryQuoteError(Exception):
     """Raised when a reliable OpenStreetMap road-distance quote is unavailable."""
 
 
+class DeliveryLocationNotFound(DeliveryQuoteError):
+    """Raised when Nominatim has no match for the customer's destination."""
+
+
 def city_level_destination(destination_address):
     """Normalize a full address to its locality/city and district for geocoding."""
     import re
@@ -83,7 +87,7 @@ def _geocode(address):
         raise DeliveryQuoteError("We couldn't locate this delivery city. Please check the address and try again.") from exc
 
     if not results:
-        raise DeliveryQuoteError("We couldn't find this delivery city. Please check the locality or PIN code.")
+        raise DeliveryLocationNotFound("We couldn't find this delivery city.")
     try:
         coordinates = (float(results[0]["lon"]), float(results[0]["lat"]))
     except (KeyError, TypeError, ValueError) as exc:
@@ -134,8 +138,32 @@ def get_osrm_road_distance_km(destination_address):
 
 
 def calculate_delivery_quote(destination_address, order_subtotal):
-    distance_km = get_osrm_road_distance_km(destination_address)
     config, _ = DeliveryPricingConfig.objects.get_or_create(pk=1)
+    try:
+        distance_km = get_osrm_road_distance_km(destination_address)
+    except DeliveryLocationNotFound:
+        minimum_slab = DeliveryRateSlab.objects.order_by(
+            "delivery_charge", "min_distance_km"
+        ).first()
+        if minimum_slab is None:
+            raise DeliveryQuoteError(
+                "Delivery pricing is not configured. Please contact the shop."
+            )
+        minimum_charge = minimum_slab.delivery_charge.quantize(Decimal("0.01"))
+        logger.info(
+            "Destination could not be geocoded; applying minimum delivery charge %s",
+            minimum_charge,
+        )
+        return {
+            "distance_km": None,
+            "delivery_charge": minimum_charge,
+            "status": "quoted",
+            "review_note": "",
+            "message": (
+                "We couldn't identify this delivery city on the map. "
+                "The minimum delivery charge has been applied."
+            ),
+        }
 
     if distance_km > config.manual_review_distance_km:
         return {
