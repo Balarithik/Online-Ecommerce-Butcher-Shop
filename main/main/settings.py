@@ -117,6 +117,7 @@ TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
 TWILIO_SMS_FROM = os.environ.get("TWILIO_SMS_FROM", "").strip()
 MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY", "").strip()
 MSG91_SMS_TEMPLATE_ID = os.environ.get("MSG91_SMS_TEMPLATE_ID", "").strip()
+ORDER_NOTIFICATION_COUNTRY_CODE = ''.join(character for character in os.environ.get('ORDER_NOTIFICATION_COUNTRY_CODE', '91') if character.isdigit())
 API_ALERT_PHONE = os.environ.get("API_ALERT_PHONE", "").strip()
 API_ALERT_SMS_TEMPLATE_ID = os.environ.get("API_ALERT_SMS_TEMPLATE_ID", "").strip()
 
