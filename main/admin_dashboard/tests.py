@@ -624,17 +624,8 @@ class ApiUsageControlTests(TestCase):
     def test_api_control_center_lists_all_external_providers(self):
         response = self.client.get(reverse('admin_api_control'))
         self.assertEqual(response.status_code, 200)
-        for name in ('OpenStreetMap / OSRM Routing', 'MSG91 SMS API', 'Cloudinary API'):
+        for name in ('MSG91 SMS API', 'Cloudinary API'):
             self.assertContains(response, name)
-
-    @patch("orders.delivery.get_osrm_road_distance_km", return_value=Decimal("18.40"))
-    def test_osrm_connection_test_checks_a_real_route(self, get_distance):
-        response = self.client.post(reverse("admin_api_service_test", args=["osrm"]))
-        self.assertEqual(response.status_code, 302)
-        get_distance.assert_called_once_with('Ramanathapuram, Ramanathapuram, Tamil Nadu, India')
-        self.assertTrue(ExternalServiceEvent.objects.filter(
-            service="osrm", action="manual_connection_test", result="success"
-        ).exists())
 
     def test_api_control_center_hides_retired_notification_providers(self):
         response = self.client.get(reverse('admin_api_control'))
@@ -667,18 +658,18 @@ class ApiUsageControlTests(TestCase):
         self.assertFalse(control.paused_automatically)
 
     def test_request_gate_counts_allowed_requests_and_blocks_at_threshold(self):
-        control = ExternalServiceControl.objects.get(service='osrm')
+        control = ExternalServiceControl.objects.get(service='sms')
         control.monthly_free_limit = 2
         control.pause_percent = 100
         control.warning_percent = 70
         control.save()
-        self.assertEqual(reserve_request('osrm', 'unit_test_call'), 1)
+        self.assertEqual(reserve_request('sms', 'unit_test_call'), 1)
         with self.assertRaises(ServicePaused):
-            reserve_request('osrm', 'second_test_call')
+            reserve_request('sms', 'second_test_call')
         control.refresh_from_db()
         self.assertTrue(control.paused_automatically)
         self.assertEqual(control.usage_count, 1)
-        self.assertTrue(ExternalServiceEvent.objects.filter(service='osrm', result='blocked').exists())
+        self.assertTrue(ExternalServiceEvent.objects.filter(service='sms', result='blocked').exists())
 
     def test_disabled_service_blocks_outbound_requests(self):
         control = ExternalServiceControl.objects.get(service='sms')
