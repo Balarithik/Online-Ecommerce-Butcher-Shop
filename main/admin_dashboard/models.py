@@ -4,7 +4,6 @@ from django.utils import timezone
 
 class ExternalServiceControl(models.Model):
     SERVICE_CHOICES = [
-        ("osrm", "OpenStreetMap / OSRM Routing"),
         ("sms", "MSG91 SMS API"),
         ("cloudinary", "Cloudinary API"),
     ]

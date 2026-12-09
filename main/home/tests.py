@@ -135,6 +135,7 @@ class CustomerAuthenticationTests(TestCase):
             'label': 'Home',
             'recipient_name': 'Asha Kumar',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '12/4, Main Road, Near Bus stand, Uchipuli, PIN: 623534',
         })
         self.assertRedirects(response, reverse('customer_account'))
@@ -148,6 +149,7 @@ class CustomerAuthenticationTests(TestCase):
             'label': 'Work',
             'recipient_name': 'Asha Kumar',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': 'Office, Main Road, Uchipuli',
         })
         self.assertRedirects(second_response, reverse('customer_account'))

@@ -11,7 +11,7 @@ from orders.models import Cart, CartItem, Order
 from orders.forms import OrderForm
 from orders.notifications import enqueue_order_event, deliver_notification
 from orders.models import NotificationDelivery, DeliveryPricingConfig, DeliveryRateSlab
-from orders.delivery import calculate_delivery_quote, city_level_destination
+from orders.delivery import calculate_delivery_quote
 from home.models import CustomerAddress
 from decimal import Decimal
 
@@ -42,11 +42,11 @@ class OrderTestCase(TestCase):
         self.delivery_quote_patcher = patch(
             "orders.views.calculate_delivery_quote",
             return_value={
-                "distance_km": Decimal("1.50"),
-                "delivery_charge": Decimal("20.00"),
+                "distance_km": None,
+                "delivery_charge": Decimal("10.00"),
                 "status": "quoted",
                 "review_note": "",
-                "message": "Delivery charge calculated using OpenStreetMap road distance.",
+                "message": "Same-city delivery charge applied.",
             },
         )
         self.delivery_quote_patcher.start()
@@ -57,6 +57,7 @@ class OrderTestCase(TestCase):
         data = {
             'name': 'Test User',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '123 Test Street, Test City',
             'instructions': 'Leave at door',
             'quantity': 2.5
@@ -69,6 +70,7 @@ class OrderTestCase(TestCase):
         data = {
             'name': '',
             'mobile': '',
+            'village_city': 'Uchipuli',
             'address': '',
             'quantity': ''
         }
@@ -139,6 +141,7 @@ class OrderTestCase(TestCase):
             'saved_address_id': address.pk,
             'name': 'Forged Name',
             'mobile': '1111111111',
+            'village_city': 'Uchipuli',
             'address': 'Forged Address',
             'quantity': '1',
         }, follow=True)
@@ -157,6 +160,7 @@ class OrderTestCase(TestCase):
         post_data = {
             'name': 'Test',
             'mobile': '0987654321',
+            'village_city': 'Uchipuli',
             'address': '9837 unknown city',
             'instructions': 'None',
             'quantity': '2.5',
@@ -172,9 +176,9 @@ class OrderTestCase(TestCase):
         order = Order.objects.latest('order_id')
         self.assertEqual(order.price, Decimal('500.00'))
         self.assertEqual(order.product_name, "Test Chicken")
-        self.assertEqual(order.delivery_distance_km, Decimal('1.50'))
-        self.assertEqual(order.delivery_charge, Decimal('20.00'))
-        self.assertEqual(order.total_payable, Decimal('520.00'))
+        self.assertIsNone(order.delivery_distance_km)
+        self.assertEqual(order.delivery_charge, Decimal('10.00'))
+        self.assertEqual(order.total_payable, Decimal('510.00'))
         self.assertTrue(NotificationDelivery.objects.filter(
             order=order, channel='sms', event='order_placed', status='pending'
         ).exists())
@@ -206,7 +210,7 @@ class OrderTestCase(TestCase):
         client = Client()
         client.force_login(self.normal_user)
         response = client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
-            'name': 'Bala Test', 'mobile': '7397511387', 'address': 'Test address', 'quantity': '-1',
+            'name': 'Bala Test', 'mobile': '7397511387', 'village_city': 'Uchipuli', 'address': '123 Test Street, Uchipuli', 'quantity': '-1',
         })
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Order.objects.exists())
@@ -217,7 +221,7 @@ class OrderTestCase(TestCase):
         client = Client()
         client.force_login(self.normal_user)
         response = client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
-            'name': 'Bala Test', 'mobile': '0987654321', 'address': 'Test address', 'quantity': '1',
+            'name': 'Bala Test', 'mobile': '0987654321', 'village_city': 'Uchipuli', 'address': '123 Test Street, Uchipuli', 'quantity': '1',
         })
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Order.objects.exists())
@@ -226,7 +230,7 @@ class OrderTestCase(TestCase):
         client = Client()
         client.force_login(self.normal_user)
         client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
-            'name': 'Test', 'mobile': '0987654321', 'address': 'Test address', 'quantity': '1',
+            'name': 'Test', 'mobile': '0987654321', 'village_city': 'Uchipuli', 'address': '123 Test Street, Uchipuli', 'quantity': '1',
         })
         StorePricing.objects.update_or_create(pk=1, defaults={"common_price": Decimal("300.00")})
         self.assertEqual(Order.objects.get().price, Decimal('200.00'))
@@ -281,6 +285,7 @@ class OrderTestCase(TestCase):
             'order_token': token_match.group(1),
             'name': 'Test User',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '1 Test Street,',
             'quantity': '1',
         }
@@ -434,6 +439,7 @@ class OrderTestCase(TestCase):
         response = self.client.post(reverse('Orders', args=[self.product.id]), {
             'name': 'First Order Customer',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '12/4 Main Road, Uchipuli, PIN: 623534',
             'quantity': '1',
             'payment_method': 'Cash on Delivery',
@@ -459,6 +465,7 @@ class OrderTestCase(TestCase):
         form = OrderForm(data={
             'name': 'Test Customer',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '12 Main Road, Uchipuli',
             'quantity': '1',
             'payment_method': 'UPI / QR Code on Delivery',
@@ -479,6 +486,7 @@ class OrderTestCase(TestCase):
         response = self.client.post(
             reverse('delivery_quote_api'),
             data=json.dumps({
+                'village_city': 'Uchipuli',
                 'address': '12/4 Main Road, Uchipuli, Ramanathapuram 623534',
                 'quantity': '1.000',
                 'product_id': self.product.id,
@@ -486,14 +494,14 @@ class OrderTestCase(TestCase):
             content_type='application/json',
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['delivery_charge'], '20.00')
-        self.assertEqual(response.json()['distance_km'], '1.50')
-        self.assertEqual(response.json()['total'], '220.00')
+        self.assertEqual(response.json()['delivery_charge'], '10.00')
+        self.assertIsNone(response.json()['distance_km'])
+        self.assertEqual(response.json()['total'], '210.00')
 
     def test_delivery_quote_endpoint_requires_authentication(self):
         response = self.client.post(
             reverse('delivery_quote_api'),
-            data=json.dumps({'address': '12/4 Main Road, Uchipuli'}),
+            data=json.dumps({'address': '12/4 Main Road, Uchipuli', 'village_city': 'Uchipuli'}),
             content_type='application/json',
         )
         self.assertEqual(response.status_code, 401)
@@ -508,112 +516,20 @@ class OrderTestCase(TestCase):
 
 
 class DeliveryPricingServiceTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.config = DeliveryPricingConfig.objects.get_or_create(pk=1)[0]
-
-    def tearDown(self):
-        cache.clear()
-
-    def test_city_level_destination_uses_locality_and_district_not_house_address(self):
-        self.assertEqual(
-            city_level_destination("12/4 Main Road, Near Bus Stand, Uchipuli, Ramanathapuram 623534"),
-            "Uchipuli, Ramanathapuram, Tamil Nadu, India",
-        )
-        self.assertEqual(
-            city_level_destination("12 Main Road, Chennai, Tamil Nadu 600001"),
-            "Chennai, Tamil Nadu, India",
-        )
-
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
-    @patch("orders.delivery.requests.get")
-    def test_osrm_distance_is_cached_and_uses_road_route(self, get, geocode):
-        response = get.return_value
-        response.json.return_value = {"code": "Ok", "routes": [{"distance": 1500}]}
-        response.raise_for_status.return_value = None
-
-        first = calculate_delivery_quote("12/4 Main Road, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
-        second = calculate_delivery_quote("99 Market Street, Near Temple, Uchipuli, Ramanathapuram 623534", Decimal("200.00"))
-
-        self.assertEqual(first["distance_km"], Decimal("1.50"))
-        self.assertEqual(first["delivery_charge"], Decimal("20.00"))
-        self.assertEqual(second, first)
-        self.assertEqual(get.call_count, 1)
-        self.assertIn("/route/v1/driving/", get.call_args.args[0])
-        self.assertEqual(get.call_args.kwargs["params"]["overview"], "false")
-
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryLocationNotFound"]).DeliveryLocationNotFound("not found")])
-    def test_unknown_destination_city_uses_lowest_configured_delivery_charge(self, geocode):
-        quote = calculate_delivery_quote(
-            "Unknown Village, Ramanathapuram, Tamil Nadu",
-            Decimal("200.00"),
-        )
-        self.assertIsNone(quote["distance_km"])
-        self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
+    def test_uchipuli_uses_same_city_fee(self):
+        quote = calculate_delivery_quote(" Uchipuli ")
+        self.assertEqual(quote["delivery_charge"], Decimal("10.00"))
         self.assertEqual(quote["status"], "quoted")
-        self.assertIn("minimum delivery charge", quote["message"])
 
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryQuoteError"]).DeliveryQuoteError("Nominatim request failed")])
-    def test_destination_geocoder_failure_uses_minimum_delivery_charge(self, geocode):
-        quote = calculate_delivery_quote(
-            "Uchipuli, Ramanathapuram, Tamil Nadu",
-            Decimal("200.00"),
-        )
-        self.assertIsNone(quote["distance_km"])
+    def test_other_city_uses_flat_fee(self):
+        quote = calculate_delivery_quote("Ramanathapuram")
         self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
         self.assertEqual(quote["status"], "quoted")
 
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryLocationNotFound"]).DeliveryLocationNotFound("not found")])
-    def test_unknown_destination_without_configured_slabs_returns_clear_error(self, geocode):
-        from orders.delivery import DeliveryQuoteError
-        DeliveryRateSlab.objects.all().delete()
-        with self.assertRaises(DeliveryQuoteError):
-            calculate_delivery_quote("Unknown Village, Tamil Nadu", Decimal("200.00"))
+    def test_city_comparison_is_case_and_whitespace_insensitive(self):
+        quote = calculate_delivery_quote("  UCHIPULI ")
+        self.assertEqual(quote["delivery_charge"], Decimal("10.00"))
 
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
-    @patch("orders.delivery.requests.get")
-    def test_distance_slab_boundary_uses_next_slab_after_two_km(self, get, geocode):
-        get.return_value.json.return_value = {"code": "Ok", "routes": [{"distance": 2001}]}
-        get.return_value.raise_for_status.return_value = None
-        quote = calculate_delivery_quote("Address just over two km", Decimal("200.00"))
-        self.assertEqual(quote["distance_km"], Decimal("2.01"))
-        self.assertEqual(quote["delivery_charge"], Decimal("30.00"))
-
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
-    @patch("orders.delivery.requests.get")
-    def test_distance_between_twelve_and_twenty_km_requires_manual_fee_confirmation(self, get, geocode):
-        get.return_value.json.return_value = {"code": "Ok", "routes": [{"distance": 15000}]}
-        get.return_value.raise_for_status.return_value = None
-        quote = calculate_delivery_quote("Address 15 km away", Decimal("200.00"))
-        self.assertEqual(quote["status"], "manual_review")
-        self.assertIsNone(quote["delivery_charge"])
-        self.assertIn("No automatic delivery rate", quote["review_note"])
-
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
-    @patch("orders.delivery.requests.get")
-    def test_distance_beyond_twenty_km_is_flagged_outside_standard_delivery_radius(self, get, geocode):
-        get.return_value.json.return_value = {"code": "Ok", "routes": [{"distance": 21000}]}
-        get.return_value.raise_for_status.return_value = None
-        quote = calculate_delivery_quote("Address 21 km away", Decimal("200.00"))
-        self.assertEqual(quote["status"], "manual_review")
-        self.assertIsNone(quote["delivery_charge"])
-        self.assertIn("beyond the standard 20.00 km", quote["review_note"])
-
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
-    @patch("orders.delivery.requests.get")
-    def test_admin_enabled_free_delivery_respects_minimum_order_value(self, get, geocode):
-        self.config.free_delivery_enabled = True
-        self.config.free_delivery_minimum_order = Decimal("500.00")
-        self.config.save()
-        get.return_value.json.return_value = {"code": "Ok", "routes": [{"distance": 3000}]}
-        get.return_value.raise_for_status.return_value = None
-        quote = calculate_delivery_quote("Address 3 km away", Decimal("600.00"))
-        self.assertEqual(quote["delivery_charge"], Decimal("0.00"))
-        self.assertEqual(quote["status"], "quoted")
-
-    @patch("orders.delivery.requests.get", side_effect=__import__("requests").RequestException("offline"))
-    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
-    def test_unavailable_osrm_fails_closed(self, geocode, get):
-        from orders.delivery import DeliveryQuoteError
-        with self.assertRaises(DeliveryQuoteError):
-            calculate_delivery_quote("12 Main Road, Uchipuli", Decimal("200.00"))
+    def test_empty_city_is_rejected(self):
+        with self.assertRaises(ValueError):
+            calculate_delivery_quote("")

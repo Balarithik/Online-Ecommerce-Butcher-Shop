@@ -23,6 +23,7 @@ PAYMENT_METHOD_CHOICES = [
 
 class OrderForm(forms.ModelForm):
     address = forms.CharField(max_length=500, required=False)
+    village_city = forms.CharField(max_length=120, required=True, label='Village / City')
     quantity = forms.DecimalField(
         required=True,
         min_value=Decimal('0.250'),
@@ -76,6 +77,9 @@ class OrderForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         address = (cleaned_data.get('address') or '').strip()
+        village_city = (cleaned_data.get('village_city') or '').strip()
+        if not village_city:
+            self.add_error('village_city', 'Enter your village or city.')
         if not address:
             raise forms.ValidationError('Enter your complete delivery address.')
         return cleaned_data

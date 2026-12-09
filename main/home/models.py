@@ -32,6 +32,7 @@ class CustomerAddress(models.Model):
     recipient_name = models.CharField(max_length=100)
     mobile = models.CharField(max_length=10)
     address = models.CharField(max_length=500)
+    village_city = models.CharField(max_length=120, default='Uchipuli')
     is_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     

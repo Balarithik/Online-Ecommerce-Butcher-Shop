@@ -102,11 +102,13 @@ class CustomerAddressForm(forms.ModelForm):
             "recipient_name",
             "mobile",
             "address",
+            "village_city",
         )
         widgets = {
             "label": forms.Select(attrs={"class": INPUT_CLASS}),
             "recipient_name": forms.TextInput(attrs={"class": INPUT_CLASS}),
             "mobile": forms.TelInput(attrs={"class": INPUT_CLASS, "maxlength": "10"}),
+            "village_city": forms.TextInput(attrs={"class": INPUT_CLASS, "placeholder": "e.g. Uchipuli"}),
             "address": forms.Textarea(attrs={
                 "class": INPUT_CLASS,
                 "rows": 3,
