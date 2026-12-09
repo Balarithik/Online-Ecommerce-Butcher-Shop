@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
 from django.contrib import messages
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -444,7 +445,6 @@ def Orders(request, product_id):
                     total_p = sum((ci.subtotal for ci in cart_items), Decimal('0.00'))
                     order.price = total_p
                     order.save(update_fields=['price'])
-                    cart.items.all().delete()
                 else:
                     OrderItem.objects.create(
                         order=order,
@@ -454,6 +454,12 @@ def Orders(request, product_id):
                         price=price,
                         cut_preference=cut_preference,
                     )
+
+                # A successful checkout consumes the cart. Clear it even if it
+                # contained only unavailable products, which are excluded from
+                # the order snapshot above.
+                cart.items.all().delete()
+
                 # Save the customer's first manually entered delivery address for future checkouts.
                 if not selected_address and location and not request.user.saved_addresses.exists():
                     CustomerAddress.objects.create(
