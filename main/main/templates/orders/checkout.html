@@ -38,7 +38,7 @@
     <input type="hidden" name="order_token" value="{{ order_token }}">
     <input type="hidden" id="hidden_quantity" name="quantity" value="{{ qty }}">
     <input type="hidden" id="hidden_address" name="address" value="{{ form.address.value|default:'' }}">
-    <input type="hidden" id="hidden_village_city" name="village_city" value="{{ form.village_city.value|default:selected_address.village_city|default:'' }}">
+    <input type="hidden" id="hidden_village_city" name="village_city" value="{{ form.village_city.value|default:'' }}">
     {% if saved_addresses %}
     <input type="hidden" name="saved_address_id" id="saved_address_id" value="{{ selected_address.pk|default:'' }}">
     {% endif %}
