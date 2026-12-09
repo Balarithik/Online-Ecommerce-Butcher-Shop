@@ -94,14 +94,15 @@ def _geocode(address):
 
 def get_osrm_road_distance_km(destination_address):
     city = city_level_destination(destination_address)
-    origin = _geocode(SHOP_ADDRESS)
-    destination = _geocode(city)
     route_key = "osrm-route:" + hashlib.sha256(
-        repr((origin, destination)).encode("utf-8")
+        (SHOP_ADDRESS.casefold() + "|" + city.casefold()).encode("utf-8")
     ).hexdigest()
     cached = cache.get(route_key)
     if cached is not None:
         return Decimal(str(cached)).quantize(Decimal("0.01"))
+
+    origin = _geocode(SHOP_ADDRESS)
+    destination = _geocode(city)
 
     base = getattr(settings, "OSRM_BASE_URL", "https://router.project-osrm.org").rstrip("/")
     coordinates = "{},{};{},{}".format(origin[0], origin[1], destination[0], destination[1])
