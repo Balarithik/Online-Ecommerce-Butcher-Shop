@@ -627,6 +627,17 @@ class ApiUsageControlTests(TestCase):
         for name in ('Google Maps Routes API', 'MSG91 SMS API', 'Cloudinary API'):
             self.assertContains(response, name)
 
+    def test_api_control_center_hides_retired_notification_providers(self):
+        response = self.client.get(reverse('admin_api_control'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'WhatsApp Cloud API')
+        self.assertNotContains(response, 'Resend Email API')
+
+    def test_retired_provider_connection_test_is_rejected(self):
+        response = self.client.post(reverse('admin_api_service_test', args=['whatsapp']))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(ExternalServiceEvent.objects.filter(service='whatsapp').exists())
+
     def test_api_control_center_requires_superuser(self):
         self.client.logout()
         customer = get_user_model().objects.create_user('regular-api-user', password='test-password')
