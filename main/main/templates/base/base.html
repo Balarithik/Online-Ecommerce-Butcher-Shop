@@ -291,8 +291,9 @@
     <div
       class="p-3.5 rounded-xl text-sm flex items-center justify-between gap-3 shadow-sm {% if message.tags == 'error' %}bg-red-50 border border-red-200 text-red-700{% else %}bg-emerald-50 border border-emerald-200 text-emerald-800{% endif %}">
       <div class="flex items-center gap-2">
-        <span class="material-symbols-outlined text-[20px]">{% if message.tags == 'error' %}error{% else
-          %}check_circle{% endif %}</span>
+        <span class="material-symbols-outlined text-[20px]">
+          {% if message.tags == 'error' %}error{% else %}check_circle{% endif %}
+        </span>
         <span>{{ message }}</span>
       </div>
       <button onclick="this.parentElement.remove()" class="text-xs font-bold opacity-70 hover:opacity-100">✕</button>
