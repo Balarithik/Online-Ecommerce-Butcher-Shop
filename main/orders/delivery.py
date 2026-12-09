@@ -23,14 +23,36 @@ class DeliveryQuoteError(Exception):
 
 
 def city_level_destination(destination_address):
-    """Use the locality/city for pricing, not the street-level delivery text."""
-    parts = [part.strip() for part in str(destination_address or "").split(",") if part.strip()]
+    """Normalize a full address to its locality/city and district for geocoding."""
+    import re
+    district_names = {
+        "ramanathapuram", "madurai", "sivaganga", "pudukkottai", "virudhunagar",
+        "chennai", "coimbatore", "tiruchirappalli", "tirunelveli", "thoothukudi",
+        "thanjavur", "dindigul", "theni", "salem", "erode", "vellore",
+        "kanchipuram", "cuddalore", "tiruppur", "karur", "nagapattinam",
+        "kanniyakumari", "krishnagiri", "dharmapuri", "namakkal", "tenkasi",
+    }
+    parts = []
+    for raw in str(destination_address or "").split(","):
+        part = re.sub(r"\\b\\d{6}\\b", "", raw).strip(" -#")
+        normalized = " ".join(part.casefold().split())
+        if normalized and normalized not in {"india", "tamil nadu", "tn"}:
+            parts.append(part)
     if not parts:
         raise DeliveryQuoteError("Enter a complete delivery city or locality.")
-    # Preserve the most specific locality supplied; the final district/state
-    # components help Nominatim disambiguate places with similar names.
-    return ", ".join(parts[-4:] + ["Tamil Nadu", "India"])
-
+    normalized = [" ".join(part.casefold().split()) for part in parts]
+    district_index = next((index for index in range(len(normalized) - 1, -1, -1) if normalized[index] in district_names), None)
+    if district_index is not None and district_index > 0:
+        locality = parts[district_index - 1]
+        if re.search(r"\\d|\\b(road|rd|street|st|lane|door|flat|house|plot)\\b", locality, re.I):
+            selected = [parts[district_index]]
+        else:
+            selected = [locality, parts[district_index]]
+    elif district_index == 0:
+        selected = [parts[0]]
+    else:
+        selected = [parts[-1]]
+    return ", ".join(selected + ["Tamil Nadu", "India"])
 
 def _geocode(address):
     normalized = " ".join(address.casefold().split())
