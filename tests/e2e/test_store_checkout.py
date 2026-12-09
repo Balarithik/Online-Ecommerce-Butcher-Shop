@@ -3,10 +3,65 @@ import os
 from playwright.sync_api import sync_playwright, expect
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
+SHOP_ORIGIN = (
+    "Lakshmi Broliers, Railway Station Road, Uchipuli, "
+    "Ramanathapuram, Tamil Nadu 623534, India"
+)
+
+
+def test_google_routes_live(playwright):
+    """Exercise the real Google Routes API through Playwright's API client.
+
+    The test is opt-in so CI never requires or exposes a production API key.
+    Configure the GOOGLE_MAPS_API_KEY GitHub Actions secret to enable it.
+    """
+    if not GOOGLE_MAPS_API_KEY:
+        print("SKIP: GOOGLE_MAPS_API_KEY secret is not configured; live Google Routes test not run.")
+        return
+
+    api = playwright.request.new_context(timeout=20000)
+    response = api.post(
+        "https://routes.googleapis.com/directions/v2:computeRoutes",
+        data={
+            "origin": {"address": SHOP_ORIGIN},
+            "destination": {"address": "Ramanathapuram, Tamil Nadu, India"},
+            "travelMode": "DRIVE",
+            "routingPreference": "TRAFFIC_UNAWARE",
+            "regionCode": "IN",
+            "languageCode": "en-IN",
+            "units": "METRIC",
+        },
+        headers={
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+            "X-Goog-FieldMask": "routes.distanceMeters",
+        },
+    )
+    try:
+        assert response.status == 200, (
+            f"Google Routes API returned HTTP {response.status}; "
+            "check Routes API enablement, billing, key restrictions and quota."
+        )
+        payload = response.json()
+        routes = payload.get("routes") or []
+        assert routes, f"Google Routes API returned no driving route: {payload.get('error', 'empty routes')}"
+        distance_meters = routes[0].get("distanceMeters")
+        assert isinstance(distance_meters, (int, float)) and distance_meters > 0, (
+            "Google Routes API response did not contain a valid driving distance."
+        )
+        print(
+            "PASS: Google Routes API returned Uchipuli → Ramanathapuram "
+            f"driving distance: {distance_meters / 1000:.2f} km."
+        )
+    finally:
+        api.dispose()
+
 
 
 def main():
     with sync_playwright() as playwright:
+        test_google_routes_live(playwright)
         browser = playwright.chromium.launch()
         page = browser.new_page()
         errors = []
