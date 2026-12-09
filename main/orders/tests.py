@@ -210,9 +210,9 @@ class OrderTestCase(TestCase):
         client = Client()
         client.force_login(self.normal_user)
         response = client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
-            'name': 'Bala Test', 'mobile': '7397511387', 'address': 'Test address', 'quantity': '-1',
+            'name': 'Bala Test', 'mobile': '7397511387', 'village_city': 'Uchipuli', 'address': '123 Test Street, Uchipuli', 'quantity': '-1',
         })
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(Order.objects.exists())
 
     def test_unavailable_product_cannot_be_ordered(self):
@@ -221,7 +221,7 @@ class OrderTestCase(TestCase):
         client = Client()
         client.force_login(self.normal_user)
         response = client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
-            'name': 'Bala Test', 'mobile': '0987654321', 'address': 'Test address', 'quantity': '1',
+            'name': 'Bala Test', 'mobile': '0987654321', 'village_city': 'Uchipuli', 'address': '123 Test Street, Uchipuli', 'quantity': '1',
         })
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Order.objects.exists())
@@ -230,7 +230,7 @@ class OrderTestCase(TestCase):
         client = Client()
         client.force_login(self.normal_user)
         client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
-            'name': 'Test', 'mobile': '0987654321', 'address': 'Test address', 'quantity': '1',
+            'name': 'Test', 'mobile': '0987654321', 'village_city': 'Uchipuli', 'address': '123 Test Street, Uchipuli', 'quantity': '1',
         })
         StorePricing.objects.update_or_create(pk=1, defaults={"common_price": Decimal("300.00")})
         self.assertEqual(Order.objects.get().price, Decimal('200.00'))
