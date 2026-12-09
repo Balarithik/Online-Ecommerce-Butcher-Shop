@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(
-            lambda apps, schema_editor: apps.get_model("admin_dashboard", "ExternalServiceEvent").objects.filter(service="google_maps").delete(),
+            lambda apps, schema_editor: apps.get_model("admin_dashboard", "ExternalServiceEvent").objects.filter(service__in=["google_maps", "osrm"]).delete(),
             migrations.RunPython.noop,
         ),
         migrations.RunPython(
@@ -20,7 +20,6 @@ class Migration(migrations.Migration):
             name="service",
             field=models.CharField(
                 choices=[
-                    ("osrm", "OpenStreetMap / OSRM Routing"),
                     ("sms", "MSG91 SMS API"),
                     ("cloudinary", "Cloudinary API"),
                 ],
