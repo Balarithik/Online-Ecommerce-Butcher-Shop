@@ -23,6 +23,10 @@ services:
       - MSG91_SMS_TEMPLATE_ID=${MSG91_SMS_TEMPLATE_ID:-}
       - NOTIFICATION_POLL_INTERVAL=${NOTIFICATION_POLL_INTERVAL:-15}
       - NOTIFICATION_BATCH_LIMIT=${NOTIFICATION_BATCH_LIMIT:-50}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - OSRM_BASE_URL=${OSRM_BASE_URL:-https://router.project-osrm.org}
+      - NOMINATIM_BASE_URL=${NOMINATIM_BASE_URL:-https://nominatim.openstreetmap.org}
+      - OSM_USER_AGENT=${OSM_USER_AGENT:-AramCuts/1.0 (Lakshmi Broilers)}
       - CLOUDINARY_URL=${CLOUDINARY_URL:-}
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY:-}
@@ -42,6 +46,34 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+
+  # ==========================================
+  # Transactional SMS notification worker
+  # ==========================================
+  notifications:
+    build:
+      context: ./main
+      dockerfile: Dockerfile
+    container_name: aramcuts-notifications
+    restart: unless-stopped
+    command: ["python", "manage.py", "process_notifications", "--loop", "--interval", "${NOTIFICATION_POLL_INTERVAL:-15}", "--limit", "${NOTIFICATION_BATCH_LIMIT:-50}"]
+    environment:
+      - DEBUG=${DEBUG:-False}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in your environment or root .env file}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - ORDER_NOTIFICATION_COUNTRY_CODE=${ORDER_NOTIFICATION_COUNTRY_CODE:-91}
+      - MSG91_AUTH_KEY=${MSG91_AUTH_KEY:-}
+      - MSG91_SMS_TEMPLATE_ID=${MSG91_SMS_TEMPLATE_ID:-}
+      - SKIP_DJANGO_STARTUP_TASKS=1
+    volumes:
+      - ./main/db.sqlite3:/app/db.sqlite3
+      - ./main/main/media:/app/main/media
+    networks:
+      - aramcuts-network
+    depends_on:
+      main:
+        condition: service_healthy
 
   # ==========================================
   # SplashScreen Frontend (React + Vite + Nginx)

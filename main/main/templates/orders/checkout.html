@@ -44,10 +44,10 @@
     <input type="hidden" id="selected_slot_input" name="delivery_slot" value="Express Delivery (45-60 Mins)">
 
     <!-- Left Column: Form Details (7 cols) -->
-    <div class="lg:col-span-7 space-y-6">
+    <div class="lg:col-span-7 min-w-0 space-y-6">
 
       <!-- SECTION 1: Customer Contact Details -->
-      <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 md:p-6 shadow-sm">
+      <div class="w-full min-w-0 bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 md:p-6 shadow-sm">
         <div class="flex items-center gap-2.5 text-primary mb-4 pb-3 border-b border-outline-variant/40">
           <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
             <span class="material-symbols-outlined text-[20px]">person_pin</span>
@@ -122,12 +122,7 @@
 
       
 
-      <div class="mt-3 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
-        <label class="flex items-start gap-3 text-sm text-on-surface">
-          <input type="checkbox" name="sms_opt_in" value="yes" checked class="mt-1 rounded border-outline-variant text-primary focus:ring-primary">
-          <span><strong>SMS order updates</strong><br><span class="text-xs text-on-surface-variant">Enabled by default for transactional order and delivery updates. Uncheck to opt out. Standard operator charges may apply.</span></span>
-        </label>
-      </div>
+
 
       
 
@@ -261,7 +256,7 @@
           </div>
           {% endif %}
         </div>
-      </div>
+      
 
       <!-- SECTION 3: Delivery Slot -->
       <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 md:p-6 shadow-sm">
@@ -364,7 +359,7 @@
     </div>
 
     <!-- Right Column: Order Summary & Action (5 cols) -->
-    <div class="lg:col-span-5 space-y-6">
+    <div class="lg:col-span-5 min-w-0 space-y-6">
 
       <!-- Order Summary Card -->
       <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 md:p-6 shadow-md sticky top-28">
@@ -425,7 +420,7 @@
             <span>Delivery Charge</span>
             <span class="font-bold text-primary" id="delivery_charge_display">Pending</span>
           </div>
-          <p id="delivery_quote_message" class="text-[11px] leading-relaxed text-on-surface-variant" role="status">Delivery charges use Google Maps road distance to your delivery locality/city. Your complete saved address is retained for delivery.</p>
+          <p id="delivery_quote_message" class="text-[11px] leading-relaxed text-on-surface-variant" role="status">Delivery charges use OpenStreetMap road distance from our Uchipuli shop. Your complete saved address is retained for delivery.</p>
           <div class="flex justify-between text-on-surface-variant">
             <span>Food-Safe Packaging</span>
             <span class="font-bold text-emerald-700">FREE</span>

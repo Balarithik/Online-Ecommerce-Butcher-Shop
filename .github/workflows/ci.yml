@@ -223,7 +223,6 @@ jobs:
         working-directory: .
         env:
           BASE_URL: http://127.0.0.1:8000
-          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: python tests/e2e/test_store_checkout.py
       - name: OWASP ZAP baseline scan
         run: |

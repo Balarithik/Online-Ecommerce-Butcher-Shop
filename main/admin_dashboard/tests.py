@@ -624,56 +624,16 @@ class ApiUsageControlTests(TestCase):
     def test_api_control_center_lists_all_external_providers(self):
         response = self.client.get(reverse('admin_api_control'))
         self.assertEqual(response.status_code, 200)
-        for name in ('Google Maps Routes API', 'MSG91 SMS API', 'Cloudinary API'):
+        for name in ('OpenStreetMap / OSRM Routing', 'MSG91 SMS API', 'Cloudinary API'):
             self.assertContains(response, name)
 
-    @override_settings(
-        GOOGLE_MAPS_API_KEY="test-routes-api-key",
-        DELIVERY_SHOP_ADDRESS="Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India",
-    )
-    @patch("admin_dashboard.views.requests.post")
-    def test_google_maps_connection_test_checks_a_real_route(self, post):
-        response_mock = post.return_value
-        response_mock.json.return_value = {"routes": [{"distanceMeters": 18400}]}
-        response_mock.raise_for_status.return_value = None
-
-        response = self.client.post(reverse("admin_api_service_test", args=["google_maps"]))
-
+    @patch("orders.delivery.get_osrm_road_distance_km", return_value=Decimal("18.40"))
+    def test_osrm_connection_test_checks_a_real_route(self, get_distance):
+        response = self.client.post(reverse("admin_api_service_test", args=["osrm"]))
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(post.call_count, 1)
-        request_kwargs = post.call_args.kwargs
-        self.assertEqual(request_kwargs["json"]["origin"]["address"], "Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India")
-        self.assertEqual(request_kwargs["json"]["destination"]["address"], "Ramanathapuram, Tamil Nadu, India")
-        self.assertEqual(request_kwargs["json"]["travelMode"], "DRIVE")
-        self.assertEqual(request_kwargs["headers"]["X-Goog-FieldMask"], "routes.distanceMeters")
-        self.assertEqual(request_kwargs["headers"]["X-Goog-Api-Key"], "test-routes-api-key")
+        get_distance.assert_called_once_with('Ramanathapuram, Ramanathapuram, Tamil Nadu, India')
         self.assertTrue(ExternalServiceEvent.objects.filter(
-            service="google_maps", action="manual_connection_test", result="success"
-        ).exists())
-
-    @override_settings(GOOGLE_MAPS_API_KEY="")
-    @patch("admin_dashboard.views.requests.post")
-    def test_google_maps_connection_test_reports_missing_key_without_calling_google(self, post):
-        response = self.client.post(reverse("admin_api_service_test", args=["google_maps"]))
-
-        self.assertEqual(response.status_code, 302)
-        post.assert_not_called()
-        self.assertTrue(ExternalServiceEvent.objects.filter(
-            service="google_maps", action="manual_connection_test", result="failed"
-        ).exists())
-
-    @override_settings(GOOGLE_MAPS_API_KEY="test-routes-api-key")
-    @patch("admin_dashboard.views.requests.post")
-    def test_google_maps_connection_test_rejects_empty_route_response(self, post):
-        response_mock = post.return_value
-        response_mock.json.return_value = {"routes": []}
-        response_mock.raise_for_status.return_value = None
-
-        response = self.client.post(reverse("admin_api_service_test", args=["google_maps"]))
-
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(ExternalServiceEvent.objects.filter(
-            service="google_maps", action="manual_connection_test", result="failed"
+            service="osrm", action="manual_connection_test", result="success"
         ).exists())
 
     def test_api_control_center_hides_retired_notification_providers(self):
@@ -707,18 +667,18 @@ class ApiUsageControlTests(TestCase):
         self.assertFalse(control.paused_automatically)
 
     def test_request_gate_counts_allowed_requests_and_blocks_at_threshold(self):
-        control = ExternalServiceControl.objects.get(service='google_maps')
+        control = ExternalServiceControl.objects.get(service='osrm')
         control.monthly_free_limit = 2
         control.pause_percent = 100
         control.warning_percent = 70
         control.save()
-        self.assertEqual(reserve_request('google_maps', 'unit_test_call'), 1)
+        self.assertEqual(reserve_request('osrm', 'unit_test_call'), 1)
         with self.assertRaises(ServicePaused):
-            reserve_request('google_maps', 'second_test_call')
+            reserve_request('osrm', 'second_test_call')
         control.refresh_from_db()
         self.assertTrue(control.paused_automatically)
         self.assertEqual(control.usage_count, 1)
-        self.assertTrue(ExternalServiceEvent.objects.filter(service='google_maps', result='blocked').exists())
+        self.assertTrue(ExternalServiceEvent.objects.filter(service='osrm', result='blocked').exists())
 
     def test_disabled_service_blocks_outbound_requests(self):
         control = ExternalServiceControl.objects.get(service='sms')

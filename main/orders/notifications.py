@@ -15,8 +15,8 @@ BACKOFF_MINUTES = (1, 5, 15, 60, 180, 360)
 
 
 def enqueue_order_event(order, event):
-    """Queue one SMS per order event when SMS updates are enabled."""
-    if not order.sms_opt_in or not order.mobile:
+    """Queue one SMS per order event for every order with a valid mobile number."""
+    if not order.mobile:
         return []
     delivery, created = NotificationDelivery.objects.get_or_create(
         order=order, event=event, channel="sms",
