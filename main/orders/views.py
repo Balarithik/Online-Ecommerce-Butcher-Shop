@@ -221,6 +221,17 @@ def cart_view(request):
     })
 
 
+def is_first_order_customer(user):
+    """Return whether this customer has never successfully placed an order."""
+    if not user or not user.is_authenticated:
+        return False
+    profile = CustomerProfile.objects.filter(user=user).only("number_of_orders").first()
+    if profile and profile.number_of_orders > 0:
+        return False
+    # The order query also covers accounts created before the profile counter existed.
+    return not Order.objects.filter(user=user).exists()
+
+
 def _checkout_subtotal(request, product_id=None, quantity=Decimal("1.000")):
     cart = get_or_create_cart(request)
     cart_items = list(cart.items.select_related("product").filter(product__is_available=True))
@@ -248,6 +259,9 @@ def delivery_quote_api(request):
         product_id = data.get("product_id")
         _, _, subtotal = _checkout_subtotal(request, product_id, quantity)
         quote = calculate_delivery_quote(village_city, subtotal)
+        if is_first_order_customer(request.user):
+            quote["delivery_charge"] = Decimal("0.00")
+            quote["message"] = "Welcome! Free delivery is applied to your first order."
     except ValueError as exc:
         return JsonResponse({"error": str(exc) or "Invalid quantity."}, status=400)
 
@@ -415,6 +429,19 @@ def Orders(request, product_id):
             'sms_opt_in': True,
         }
         with transaction.atomic():
+            # Lock the customer's order counter so simultaneous first checkouts
+            # cannot both receive the one-time free-delivery benefit.
+            profile, _ = CustomerProfile.objects.get_or_create(user=request.user)
+            profile = CustomerProfile.objects.select_for_update().get(pk=profile.pk)
+            is_first_order = (
+                profile.number_of_orders == 0
+                and not Order.objects.filter(user=request.user).exists()
+            )
+            if is_first_order:
+                order_defaults["delivery_charge"] = Decimal("0.00")
+                order_defaults["delivery_pricing_status"] = "quoted"
+                order_defaults["delivery_review_note"] = ""
+
             if order_token:
                 order, created = Order.objects.get_or_create(
                     placement_token=order_token,
@@ -429,8 +456,7 @@ def Orders(request, product_id):
             if created:
                 # Update the aggregate at the point the order is committed, not
                 # when the confirmation page is viewed/refreshed.
-                CustomerProfile.objects.get_or_create(user=request.user)
-                CustomerProfile.objects.filter(user=request.user).update(
+                CustomerProfile.objects.filter(pk=profile.pk).update(
                     number_of_orders=F('number_of_orders') + 1
                 )
                 if cart_items:

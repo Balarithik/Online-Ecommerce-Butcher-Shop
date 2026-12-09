@@ -177,8 +177,8 @@ class OrderTestCase(TestCase):
         self.assertEqual(order.price, Decimal('500.00'))
         self.assertEqual(order.product_name, "Test Chicken")
         self.assertIsNone(order.delivery_distance_km)
-        self.assertEqual(order.delivery_charge, Decimal('10.00'))
-        self.assertEqual(order.total_payable, Decimal('510.00'))
+        self.assertEqual(order.delivery_charge, Decimal('0.00'))
+        self.assertEqual(order.total_payable, Decimal('500.00'))
         self.assertTrue(NotificationDelivery.objects.filter(
             order=order, channel='sms', event='order_placed', status='pending'
         ).exists())
@@ -531,9 +531,48 @@ class OrderTestCase(TestCase):
             content_type='application/json',
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['delivery_charge'], '10.00')
+        self.assertEqual(response.json()['delivery_charge'], '0.00')
+        self.assertIn('Free delivery', response.json()['message'])
         self.assertIsNone(response.json()['distance_km'])
-        self.assertEqual(response.json()['total'], '210.00')
+        self.assertEqual(response.json()['total'], '200.00')
+
+
+    def test_second_order_pays_the_normal_delivery_fee(self):
+        Order.objects.create(
+            user=self.normal_user,
+            product_name="Previous order",
+            product_id=self.product.id,
+            name="Normal",
+            mobile="9876543210",
+            location="Previous address",
+            delivery_city="Uchipuli",
+            quantity="1",
+            price="200.00",
+            delivery_charge="10.00",
+        )
+        self.client.force_login(self.normal_user)
+        response = self.client.post(
+            reverse("delivery_quote_api"),
+            data=json.dumps({
+                "village_city": "Uchipuli",
+                "quantity": "1.000",
+                "product_id": self.product.id,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["delivery_charge"], "10.00")
+
+        placed = self.client.post(reverse("Orders", args=[self.product.id]), {
+            "name": "Normal",
+            "mobile": "9876543210",
+            "village_city": "Uchipuli",
+            "address": "12 Main Road, Uchipuli",
+            "quantity": "1",
+        })
+        self.assertEqual(placed.status_code, 302)
+        second_order = Order.objects.filter(user=self.normal_user).order_by("-order_id").first()
+        self.assertEqual(second_order.delivery_charge, Decimal("10.00"))
 
     def test_delivery_quote_endpoint_requires_authentication(self):
         response = self.client.post(

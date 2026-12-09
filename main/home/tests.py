@@ -352,8 +352,11 @@ class CustomerFeedbackTests(TestCase):
         self.assertContains(home, "Lakshmi Broliers")
         self.assertContains(home, "Railway station road, Uchipuli,")
         self.assertContains(home, "Ramanathapuram 623534")
+        # Animation utility classes may remain in markup, but the shared base
+        # template must neutralize them so no page renders flickering/pulsing UI.
         for animation_class in ("animate-pulse", "animate-ping", "animate-bounce", "animate-spin"):
-            self.assertNotContains(home, animation_class)
+            self.assertContains(home, f".{animation_class}")
+        self.assertContains(home, "animation: none !important")
 
         about = self.client.get(reverse("aboutus"))
         self.assertContains(about, "Lakshmi Broliers, Railway station road, Uchipuli, Ramanathapuram 623534")
