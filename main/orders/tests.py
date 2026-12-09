@@ -542,6 +542,24 @@ class DeliveryPricingServiceTests(TestCase):
         self.assertIn("/route/v1/driving/", get.call_args.args[0])
         self.assertEqual(get.call_args.kwargs["params"]["overview"], "false")
 
+    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryLocationNotFound"]).DeliveryLocationNotFound("not found")])
+    def test_unknown_destination_city_uses_lowest_configured_delivery_charge(self, geocode):
+        quote = calculate_delivery_quote(
+            "Unknown Village, Ramanathapuram, Tamil Nadu",
+            Decimal("200.00"),
+        )
+        self.assertIsNone(quote["distance_km"])
+        self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
+        self.assertEqual(quote["status"], "quoted")
+        self.assertIn("minimum delivery charge", quote["message"])
+
+    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryLocationNotFound"]).DeliveryLocationNotFound("not found")])
+    def test_unknown_destination_without_configured_slabs_returns_clear_error(self, geocode):
+        from orders.delivery import DeliveryQuoteError
+        DeliveryRateSlab.objects.all().delete()
+        with self.assertRaises(DeliveryQuoteError):
+            calculate_delivery_quote("Unknown Village, Tamil Nadu", Decimal("200.00"))
+
     @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
     @patch("orders.delivery.requests.get")
     def test_distance_slab_boundary_uses_next_slab_after_two_km(self, get, geocode):
