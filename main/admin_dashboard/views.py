@@ -563,8 +563,11 @@ def admin_api_control(request):
 @require_POST
 def admin_api_service_test(request, service):
     import requests
-    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused
+    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused, DEFAULTS
     ensure_service_controls()
+    if service not in DEFAULTS:
+        messages.error(request, 'This integration has been removed.')
+        return redirect('admin_api_control')
     try:
         reserve_request(service, 'manual_connection_test', essential=False)
         if service == 'google_maps':
