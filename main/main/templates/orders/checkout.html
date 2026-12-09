@@ -155,7 +155,7 @@
           <label for="saved-address-select" class="block text-xs font-bold uppercase tracking-wide text-on-surface-variant">Choose a saved delivery address</label>
           <select id="saved-address-select" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20">
             {% for address in saved_addresses %}
-            <option value="{{ address.pk }}" data-name="{{ address.recipient_name }}" data-mobile="{{ address.mobile }}" data-address="{{ address.formatted_address }}" data-city="{{ address.village_city }}" {% if selected_address.pk == address.pk %}selected{% endif %}>
+            <option value="{{ address.pk }}" data-name="{{ address.recipient_name }}" data-mobile="{{ address.mobile }}" data-address="{{ address.formatted_address }}" data-village="{{ address.village_city }}" {% if selected_address.pk == address.pk %}selected{% endif %}>
               {{ address.label }}{% if address.is_default %} · Default{% endif %} — {{ address.formatted_address }}
             </option>
             {% endfor %}
@@ -428,10 +428,6 @@
             <span class="font-bold text-primary" id="delivery_charge_display">Pending</span>
           </div>
           <p id="delivery_quote_message" class="text-[11px] leading-relaxed text-on-surface-variant" role="status">Uchipuli: ₹10 delivery. All other villages/cities: ₹20.</p>
-          <div class="flex justify-between text-on-surface-variant">
-            <span>Food-Safe Packaging</span>
-            <span class="font-bold text-emerald-700">FREE</span>
-          </div>
         </div>
 
         <!-- Total Payable -->
@@ -595,7 +591,7 @@
     document.getElementById('id_name').value = option.dataset.name;
     document.getElementById('id_mobile').value = option.dataset.mobile;
     document.getElementById('hidden_address').value = option.dataset.address;
-    document.getElementById('hidden_village_city').value = option.dataset.city || '';
+    document.getElementById('hidden_village_city').value = option.dataset.village || '';
     document.getElementById('saved-recipient-name').textContent = option.dataset.name;
     document.getElementById('saved-recipient-mobile').textContent = `+91 ${option.dataset.mobile}`;
     document.getElementById('saved-address-preview').textContent = option.dataset.address;
