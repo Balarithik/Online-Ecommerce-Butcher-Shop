@@ -121,12 +121,11 @@ ORDER_NOTIFICATION_COUNTRY_CODE = ''.join(character for character in os.environ.
 API_ALERT_PHONE = os.environ.get("API_ALERT_PHONE", "").strip()
 API_ALERT_SMS_TEMPLATE_ID = os.environ.get("API_ALERT_SMS_TEMPLATE_ID", "").strip()
 
-# Server-side Google Maps Routes API credentials and fixed shop origin.
-GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
-DELIVERY_SHOP_ADDRESS = os.environ.get(
-    "DELIVERY_SHOP_ADDRESS",
-    "Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India",
-).strip()
+# OpenStreetMap routing endpoints. Public endpoints are suitable for development;
+# configure a self-hosted OSRM endpoint for production traffic.
+OSRM_BASE_URL = os.environ.get("OSRM_BASE_URL", "https://router.project-osrm.org").strip().rstrip("/")
+NOMINATIM_BASE_URL = os.environ.get("NOMINATIM_BASE_URL", "https://nominatim.openstreetmap.org").strip().rstrip("/")
+OSM_USER_AGENT = os.environ.get("OSM_USER_AGENT", "AramCuts/1.0 (Lakshmi Broilers)").strip()
 ORDER_NOTIFICATION_COUNTRY_CODE = ''.join(
     character for character in os.environ.get("ORDER_NOTIFICATION_COUNTRY_CODE", "91")
     if character.isdigit()
