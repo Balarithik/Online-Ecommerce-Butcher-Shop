@@ -7,6 +7,14 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(
+            lambda apps, schema_editor: apps.get_model("admin_dashboard", "ExternalServiceEvent").objects.filter(service="google_maps").delete(),
+            migrations.RunPython.noop,
+        ),
+        migrations.RunPython(
+            lambda apps, schema_editor: apps.get_model("admin_dashboard", "ExternalServiceControl").objects.filter(service="google_maps").delete(),
+            migrations.RunPython.noop,
+        ),
         migrations.AlterField(
             model_name="externalservicecontrol",
             name="service",
