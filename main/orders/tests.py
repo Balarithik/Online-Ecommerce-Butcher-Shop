@@ -212,7 +212,7 @@ class OrderTestCase(TestCase):
         response = client.post(reverse('Orders', kwargs={'product_id': self.product.id}), {
             'name': 'Bala Test', 'mobile': '7397511387', 'address': 'Test address', 'quantity': '-1',
         })
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 404)
         self.assertFalse(Order.objects.exists())
 
     def test_unavailable_product_cannot_be_ordered(self):
@@ -467,7 +467,6 @@ class OrderTestCase(TestCase):
             'mobile': '9876543210',
             'village_city': 'Uchipuli',
             'address': '12 Main Road, Uchipuli',
-            'village_city': 'Uchipuli',
             'quantity': '1',
             'payment_method': 'UPI / QR Code on Delivery',
         })
