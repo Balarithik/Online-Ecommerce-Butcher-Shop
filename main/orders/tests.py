@@ -553,6 +553,16 @@ class DeliveryPricingServiceTests(TestCase):
         self.assertEqual(quote["status"], "quoted")
         self.assertIn("minimum delivery charge", quote["message"])
 
+    @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryQuoteError"]).DeliveryQuoteError("Nominatim request failed")])
+    def test_destination_geocoder_failure_uses_minimum_delivery_charge(self, geocode):
+        quote = calculate_delivery_quote(
+            "Uchipuli, Ramanathapuram, Tamil Nadu",
+            Decimal("200.00"),
+        )
+        self.assertIsNone(quote["distance_km"])
+        self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
+        self.assertEqual(quote["status"], "quoted")
+
     @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), __import__("orders.delivery", fromlist=["DeliveryLocationNotFound"]).DeliveryLocationNotFound("not found")])
     def test_unknown_destination_without_configured_slabs_returns_clear_error(self, geocode):
         from orders.delivery import DeliveryQuoteError
