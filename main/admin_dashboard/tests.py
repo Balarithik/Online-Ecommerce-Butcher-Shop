@@ -90,15 +90,15 @@ class AdminEndpointTests(TestCase):
         )
         NotificationDelivery.objects.create(
             order=order,
-            channel="email",
+            channel="sms",
             event="order_placed",
-            recipient="customer@example.com",
+            recipient="9876543210",
         )
         response = self.client.get(reverse("admin_notifications"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Notification Deliveries")
-        self.assertContains(response, "customer@example.com")
+        self.assertContains(response, "9876543210")
         self.assertContains(response, "Order placed")
         self.assertContains(response, reverse("admin_notifications"))
 
@@ -111,20 +111,19 @@ class AdminEndpointTests(TestCase):
             price="125.00",
         )
         NotificationDelivery.objects.create(
-            order=order, channel="email", event="order_placed",
-            recipient="email@example.com", status="pending",
+            order=order, channel="sms", event="order_placed",
+            recipient="9876543210", status="pending",
         )
         NotificationDelivery.objects.create(
-            order=order, channel="whatsapp", event="order_placed",
+            order=order, channel="sms", event="delivered",
             recipient="919876543210", status="sent",
         )
         response = self.client.get(reverse("admin_notifications"), {
-            "channel": "whatsapp", "status": "sent",
+            "channel": "sms", "status": "sent",
         })
-
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "919876543210")
-        self.assertNotContains(response, "email@example.com")
+        self.assertNotContains(response, "9876543210")
 
     def test_notification_center_requires_admin_login(self):
         self.client.logout()
