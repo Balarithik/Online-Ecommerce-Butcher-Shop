@@ -117,6 +117,7 @@ class CustomerOrderSecurityTests(TestCase):
         with patch("orders.views.enqueue_order_event"):
             response = self.client.post(reverse("Orders", args=[self.product.pk]), {
                 "name": "Alice", "mobile": "9876543210",
+                'village_city': 'Uchipuli',
                 "address": "12 Main Street, Uchipuli", "quantity": "2.5",
                 "price": "1.00", "order_token": "5f1d6d3e-65c4-4a8a-a1a9-4a33e3b51e91",
             })
@@ -128,6 +129,7 @@ class CustomerOrderSecurityTests(TestCase):
         self.client.force_login(self.customer)
         payload = {
             "name": "Alice", "mobile": "9876543210",
+            'village_city': 'Uchipuli',
             "address": "12 Main Street, Uchipuli", "quantity": "1",
             "order_token": "b82a6e61-efb6-4d58-8e42-2e501e7c04c3",
         }
@@ -151,6 +153,7 @@ class CustomerOrderSecurityTests(TestCase):
         with patch("orders.views.enqueue_order_event"):
             response = self.client.post(reverse("Orders", args=[self.product.pk]), {
                 "name": "Alice", "mobile": "9876543210",
+                'village_city': 'Uchipuli',
                 "address": "12 Main Street, Uchipuli", "quantity": "1",
                 "order_token": "f24b5b52-3d42-46f9-84dd-8ed2d91fd7d2",
             })
@@ -163,6 +166,7 @@ class CustomerOrderSecurityTests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.post(reverse("Orders", args=[self.product.pk]), {
             "name": "Alice", "mobile": "9876543210",
+            'village_city': 'Uchipuli',
             "address": "12 Main Street, Uchipuli", "quantity": "1",
             "latitude": "9.3", "longitude": "",
             "order_token": "ea74a09b-0a4c-49c5-ae2b-6ecb5ad8d3a7",
@@ -199,6 +203,7 @@ class CustomerOrderSecurityTests(TestCase):
         self.client.force_login(self.customer)
         payload = {
             "name": "Alice", "mobile": "9876543210",
+            'village_city': 'Uchipuli',
             "address": "12 Main Street, Uchipuli", "quantity": "1",
             "order_token": "e04e5988-0c75-4eab-99d4-c3a9d22f7f3a",
         }
