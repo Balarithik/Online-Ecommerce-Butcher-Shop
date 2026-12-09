@@ -573,14 +573,6 @@ def admin_api_service_test(request, service):
                 headers={'Content-Type': 'application/json', 'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY, 'X-Goog-FieldMask': 'routes.distanceMeters'}, timeout=12)
             response.raise_for_status()
             healthy = bool(response.json().get('routes'))
-        elif service == 'whatsapp':
-            response = requests.get('https://graph.facebook.com/{}/{}'.format(settings.WHATSAPP_GRAPH_API_VERSION, settings.WHATSAPP_PHONE_NUMBER_ID), params={'fields': 'id,display_phone_number'}, headers={'Authorization': 'Bearer ' + settings.WHATSAPP_CLOUD_ACCESS_TOKEN}, timeout=10)
-            response.raise_for_status()
-            healthy = bool(response.json().get('id'))
-        elif service == 'resend':
-            response = requests.get('https://api.resend.com/domains', headers={'Authorization': 'Bearer ' + settings.RESEND_API_KEY}, timeout=10)
-            response.raise_for_status()
-            healthy = response.status_code == 200
         elif service == 'cloudinary':
             import cloudinary.api
             healthy = cloudinary.api.ping().get('status') == 'ok'
