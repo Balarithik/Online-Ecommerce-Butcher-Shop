@@ -42,11 +42,11 @@ class OrderTestCase(TestCase):
         self.delivery_quote_patcher = patch(
             "orders.views.calculate_delivery_quote",
             return_value={
-                "distance_km": Decimal("1.50"),
-                "delivery_charge": Decimal("20.00"),
+                "distance_km": None,
+                "delivery_charge": Decimal("10.00"),
                 "status": "quoted",
                 "review_note": "",
-                "message": "Delivery charge calculated using OpenStreetMap road distance.",
+                "message": "Same-city delivery charge applied.",
             },
         )
         self.delivery_quote_patcher.start()
@@ -176,9 +176,9 @@ class OrderTestCase(TestCase):
         order = Order.objects.latest('order_id')
         self.assertEqual(order.price, Decimal('500.00'))
         self.assertEqual(order.product_name, "Test Chicken")
-        self.assertEqual(order.delivery_distance_km, Decimal('1.50'))
-        self.assertEqual(order.delivery_charge, Decimal('20.00'))
-        self.assertEqual(order.total_payable, Decimal('520.00'))
+        self.assertIsNone(order.delivery_distance_km)
+        self.assertEqual(order.delivery_charge, Decimal('10.00'))
+        self.assertEqual(order.total_payable, Decimal('510.00'))
         self.assertTrue(NotificationDelivery.objects.filter(
             order=order, channel='sms', event='order_placed', status='pending'
         ).exists())
@@ -487,7 +487,6 @@ class OrderTestCase(TestCase):
         response = self.client.post(
             reverse('delivery_quote_api'),
             data=json.dumps({
-                'village_city': 'Uchipuli',
                 'village_city': 'Ramanathapuram',
                 'address': '12/4 Main Road, Uchipuli, Ramanathapuram 623534',
                 'quantity': '1.000',
