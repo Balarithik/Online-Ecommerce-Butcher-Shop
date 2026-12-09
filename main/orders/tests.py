@@ -57,6 +57,7 @@ class OrderTestCase(TestCase):
         data = {
             'name': 'Test User',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '123 Test Street, Test City',
             'instructions': 'Leave at door',
             'quantity': 2.5
@@ -69,6 +70,7 @@ class OrderTestCase(TestCase):
         data = {
             'name': '',
             'mobile': '',
+            'village_city': 'Uchipuli',
             'address': '',
             'quantity': ''
         }
@@ -139,6 +141,7 @@ class OrderTestCase(TestCase):
             'saved_address_id': address.pk,
             'name': 'Forged Name',
             'mobile': '1111111111',
+            'village_city': 'Uchipuli',
             'address': 'Forged Address',
             'quantity': '1',
         }, follow=True)
@@ -157,6 +160,7 @@ class OrderTestCase(TestCase):
         post_data = {
             'name': 'Test',
             'mobile': '0987654321',
+            'village_city': 'Uchipuli',
             'address': '9837 unknown city',
             'instructions': 'None',
             'quantity': '2.5',
@@ -281,6 +285,7 @@ class OrderTestCase(TestCase):
             'order_token': token_match.group(1),
             'name': 'Test User',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '1 Test Street,',
             'quantity': '1',
         }
@@ -434,6 +439,7 @@ class OrderTestCase(TestCase):
         response = self.client.post(reverse('Orders', args=[self.product.id]), {
             'name': 'First Order Customer',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '12/4 Main Road, Uchipuli, PIN: 623534',
             'quantity': '1',
             'payment_method': 'Cash on Delivery',
@@ -459,7 +465,9 @@ class OrderTestCase(TestCase):
         form = OrderForm(data={
             'name': 'Test Customer',
             'mobile': '9876543210',
+            'village_city': 'Uchipuli',
             'address': '12 Main Road, Uchipuli',
+            'village_city': 'Uchipuli',
             'quantity': '1',
             'payment_method': 'UPI / QR Code on Delivery',
         })
@@ -479,6 +487,8 @@ class OrderTestCase(TestCase):
         response = self.client.post(
             reverse('delivery_quote_api'),
             data=json.dumps({
+                'village_city': 'Uchipuli',
+                'village_city': 'Ramanathapuram',
                 'address': '12/4 Main Road, Uchipuli, Ramanathapuram 623534',
                 'quantity': '1.000',
                 'product_id': self.product.id,
@@ -487,13 +497,13 @@ class OrderTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['delivery_charge'], '20.00')
-        self.assertEqual(response.json()['distance_km'], '1.50')
+        self.assertIsNone(response.json()['distance_km'])
         self.assertEqual(response.json()['total'], '220.00')
 
     def test_delivery_quote_endpoint_requires_authentication(self):
         response = self.client.post(
             reverse('delivery_quote_api'),
-            data=json.dumps({'address': '12/4 Main Road, Uchipuli'}),
+            data=json.dumps({'address': '12/4 Main Road, Uchipuli', 'village_city': 'Uchipuli'}),
             content_type='application/json',
         )
         self.assertEqual(response.status_code, 401)
