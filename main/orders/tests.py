@@ -559,7 +559,7 @@ class DeliveryPricingServiceTests(TestCase):
         quote = calculate_delivery_quote("Address 15 km away", Decimal("200.00"))
         self.assertEqual(quote["status"], "manual_review")
         self.assertIsNone(quote["delivery_charge"])
-        self.assertIn("beyond the standard", quote["review_note"])
+        self.assertIn("No automatic delivery rate", quote["review_note"])
 
     @patch("orders.delivery._geocode", side_effect=[(78.9, 9.3), (78.95, 9.35)])
     @patch("orders.delivery.requests.get")
