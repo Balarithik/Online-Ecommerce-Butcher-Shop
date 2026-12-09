@@ -569,6 +569,70 @@ def admin_api_service_test(request, service):
         messages.error(request, 'This integration has been removed.')
         return redirect('admin_api_control')
     try:
+        if service == 'google_maps':
+            if not settings.GOOGLE_MAPS_API_KEY:
+                raise RuntimeError('GOOGLE_MAPS_API_KEY is not configured.')
+            if not settings.DELIVERY_SHOP_ADDRESS:
+                raise RuntimeError('DELIVERY_SHOP_ADDRESS is not configured.')
+            # Use a real, nearby destination rather than routing the shop to itself.
+            # This verifies that Routes API can calculate a useful driving distance.
+            payload = {
+                'origin': {'address': settings.DELIVERY_SHOP_ADDRESS},
+                'destination': {'address': 'Ramanathapuram, Tamil Nadu, India'},
+                'travelMode': 'DRIVE',
+                'routingPreference': 'TRAFFIC_UNAWARE',
+                'regionCode': 'IN',
+                'languageCode': 'en-IN',
+                'units': 'METRIC',
+            }
+            response = None
+            reserve_request(service, 'manual_connection_test', essential=False)
+            response = requests.post(
+                'https://routes.googleapis.com/directions/v2:computeRoutes',
+                json=payload,
+                headers={
+                    'Content-Type': 'application/json',
+                    'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY,
+                    'X-Goog-FieldMask': 'routes.distanceMeters',
+                },
+                timeout=(3.05, 12),
+            )
+            response.raise_for_status()
+            routes = response.json().get('routes') or []
+            distance_meters = routes[0].get('distanceMeters') if routes else None
+            healthy = isinstance(distance_meters, (int, float)) and distance_meters > 0
+            if not healthy:
+                raise RuntimeError('Google Routes API returned no usable driving distance.')
+            record_result(service, 'manual_connection_test', True, 'Routes API returned a driving distance to Ramanathapuram.')
+            messages.success(request, 'Google Maps Routes API test passed. Driving distance to Ramanathapuram: {:.2f} km.'.format(distance_meters / 1000))
+            return redirect('admin_api_control')
+        reserve_request(service, 'manual_connection_test', essential=False)
+        if service == 'cloudinary':
+            import cloudinary.api
+            healthy = cloudinary.api.ping().get('status') == 'ok'
+        elif service == 'sms':
+            if not settings.MSG91_AUTH_KEY:
+                raise RuntimeError('MSG91_AUTH_KEY is not configured')
+            response = requests.get('https://control.msg91.com/api/balance.php', params={'authkey': settings.MSG91_AUTH_KEY, 'type': 4}, timeout=10)
+            response.raise_for_status()
+            healthy = response.status_code == 200
+        else:
+            raise RuntimeError('Unknown service')
+        record_result(service, 'manual_connection_test', healthy, 'Provider connection verified.' if healthy else 'Unexpected provider response.')
+        messages.success(request, 'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.')
+    except (requests.RequestException, RuntimeError, ValueError, ServicePaused) as exc:
+        record_result(service, 'manual_connection_test', False, str(exc)[:255])
+        messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
+    return redirect('admin_api_control')
+
+def admin_api_service_test(request, service):
+    import requests
+    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused, DEFAULTS
+    ensure_service_controls()
+    if service not in DEFAULTS:
+        messages.error(request, 'This integration has been removed.')
+        return redirect('admin_api_control')
+    try:
         reserve_request(service, 'manual_connection_test', essential=False)
         if service == 'google_maps':
             response = requests.post('https://routes.googleapis.com/directions/v2:computeRoutes',
