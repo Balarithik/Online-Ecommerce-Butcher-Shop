@@ -10,7 +10,7 @@ This folder is the **production deploy unit** for Lakshmi Broliers: WSGI app, mi
 - **Cloudinary** — product image storage (optional; falls back to filesystem)
 - **PostgreSQL** via `DATABASE_URL` (SQLite when unset)
 - **python-dotenv** — loads `main/.env`
-- **Resend + Meta WhatsApp Cloud API + MSG91** — queued customer order notifications
+- **MSG91 Flow API** — queued transactional SMS order notifications
 - **Pillow** — admin image validation before Cloudinary upload
 
 ## Environment
@@ -28,7 +28,7 @@ Copy repo-root `.env.example` to `main/.env` (never commit `.env`).
 | `GOOGLE_MAPS_API_KEY` | Server-side Google Maps Routes API key (restrict to Routes API; never expose in browser code) |
 | `DELIVERY_SHOP_ADDRESS` | Fixed shop origin used for driving-distance calculation |
 | `CLOUDINARY_*` / `CLOUDINARY_URL` | Product image uploads |
-| `RESEND_*`, `WHATSAPP_*`, `MSG91_*` | Email, WhatsApp and SMS order notifications |
+| `MSG91_AUTH_KEY`, `MSG91_SMS_TEMPLATE_ID` | Transactional SMS order notifications |
 | `SECURE_SSL_REDIRECT` | HTTPS redirect when not DEBUG |
 
 ### Cloudinary
@@ -67,7 +67,7 @@ Google Maps India pricing lists 70,000 free monthly Compute Routes Essentials ev
 
 ### Order notifications
 
-The live implementation uses Resend for email, Meta WhatsApp Cloud API for WhatsApp, and MSG91 Flow API for SMS. The notification worker must run separately; see the deployment section below. Provider credentials are optional during local development, but each channel will remain pending/retry until configured.
+The application sends transactional order and delivery-status updates through MSG91 SMS only. Email and WhatsApp notification delivery have been removed. The database-backed SMS worker retries temporary provider failures; configure `MSG91_AUTH_KEY` and `MSG91_SMS_TEMPLATE_ID` to enable delivery.
 
 
 ## Commands
@@ -116,7 +116,7 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | `wsgi.py` | WSGI application for Gunicorn. |
 | `asgi.py` | ASGI entry (unused by current Procfile). |
 | `views.py` | `/healthz/` and custom `csrf_failure` view. |
-| `context_processors.py` | Exposes `settings` to all templates (e.g. WhatsApp number). |
+| `context_processors.py` | Exposes shared shop settings to templates (e.g. contact number). |
 | `templates/` | All HTML templates (base, home, store, orders, accounts, admin, about). |
 | `templates/base/base.html` | Global chrome, cart drawer, CSRF sync, Tailwind config. |
 | `templates/accounts/` | Signup, login, account management. |
@@ -157,7 +157,7 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | `models.py` | `Order`, `OrderItem`, `Cart`, `CartItem`, delivery pricing settings and distance slabs. |
 | `views.py` | Cart APIs, checkout, Google Maps delivery quote endpoint, place order, my orders, confirmation. |
 | `forms.py` | `OrderForm` with server-side address/payment/cut/slot validation. |
-| `notifications.py` | Resend email and Meta WhatsApp Cloud API delivery helpers. |
+| `notifications.py` | MSG91 transactional SMS delivery and retry helpers. |
 | `delivery.py` | Cached Google Routes API distance calculation and server-side delivery fee rules. |
 | `urls.py` | Under `/orders/` and checkout paths used by store. |
 | `admin.py` | Order admin. |
@@ -190,27 +190,18 @@ Customer `/signup/` and `/login/` (and admin login) use `@never_cache` + `@ensur
 
 ## Customer order notifications
 
-The notification system uses a database-backed outbox. Order placement and subsequent order status transitions enqueue email, plus WhatsApp and SMS only when the customer explicitly checks each channel's separate consent box. A unique `(order, channel, event)` constraint prevents duplicate queue rows.
+The notification system uses a database-backed SMS outbox. Order placement and subsequent order status transitions enqueue SMS when the customer leaves SMS updates enabled at checkout. A unique `(order, channel, event)` constraint prevents duplicate queue rows. Email and WhatsApp notification channels are not available.
 
 ### Docker environment variables
 
 Set these values in the root `.env` file (copy `.env.example`). Docker Compose passes them into the Django container, which runs both Gunicorn and the notification queue consumer under `container_supervisor.py`.
 
-- `RESEND_API_KEY`: Resend API key (secret).
-- `RESEND_FROM_EMAIL`: verified sender, e.g. `Lakshmi Broilers <orders@your-verified-domain.in>`.
-- `NOTIFICATION_SITE_URL`: public HTTPS base URL used in order tracking links.
-- `WHATSAPP_CLOUD_ACCESS_TOKEN`: Meta permanent/system-user token (secret).
-- `WHATSAPP_PHONE_NUMBER_ID`: WhatsApp Cloud API phone-number ID.
-- `WHATSAPP_ORDER_TEMPLATE`: approved utility template name.
-- `WHATSAPP_TEMPLATE_LANGUAGE`: approved template language code (default `en`).
-- `WHATSAPP_GRAPH_API_VERSION`: supported Graph API version (default `v22.0`).
-- `ORDER_NOTIFICATION_COUNTRY_CODE`: default `91` for India.
 - `MSG91_AUTH_KEY`: MSG91 API auth key (secret).
 - `MSG91_SMS_TEMPLATE_ID`: active MSG91 Flow template ID mapped to your approved Indian DLT template.
 - `NOTIFICATION_POLL_INTERVAL`: worker polling interval in seconds (default `15`, minimum `5`).
 - `NOTIFICATION_BATCH_LIMIT`: maximum deliveries processed per poll (default `50`).
 
-The WhatsApp utility template must contain four body placeholders in this order: order ID, current order status, order total, and order-tracking URL. For MSG91, create an SMS Flow template with three variables in this order: `VAR1` = order ID, `VAR2` = current status, `VAR3` = order total. Map it to your approved DLT template and sender ID in India. Resend production sending requires a verified sender domain. Never commit API keys or tokens.
+For MSG91, create an SMS Flow template with three variables in this order: `VAR1` = order ID, `VAR2` = current status, `VAR3` = order total. Map it to your approved DLT template and sender ID in India. Never commit API keys or tokens.
 
 ### Docker notification worker
 
@@ -230,5 +221,5 @@ docker compose logs -f main
 
 Look for both `Starting notification worker` and `Starting Gunicorn web server` in the logs. After a test order, check Django Admin → Notification Deliveries. Pending rows should be processed; successful provider requests become Sent, while provider errors remain visible in Last error and are retried.
 
-The worker retries provider failures with increasing delays, up to six attempts. Email is skipped when the signed-in customer's account has no email address. WhatsApp and SMS are sent only when the customer checks their respective consent boxes. Meta requires an approved Utility template. MSG91 requires an active template mapped to the approved DLT template and sender ID in India. Resend production sending requires a verified sender domain; the default Resend test sender is not a production sender.
+The worker retries SMS provider failures with increasing delays, up to six attempts. SMS updates are enabled by default at checkout and customers can opt out. MSG91 requires an active template mapped to the approved DLT template and sender ID in India.
 

@@ -90,15 +90,15 @@ class AdminEndpointTests(TestCase):
         )
         NotificationDelivery.objects.create(
             order=order,
-            channel="email",
+            channel="sms",
             event="order_placed",
-            recipient="customer@example.com",
+            recipient="9876543210",
         )
         response = self.client.get(reverse("admin_notifications"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Notification Deliveries")
-        self.assertContains(response, "customer@example.com")
+        self.assertContains(response, "9876543210")
         self.assertContains(response, "Order placed")
         self.assertContains(response, reverse("admin_notifications"))
 
@@ -111,20 +111,19 @@ class AdminEndpointTests(TestCase):
             price="125.00",
         )
         NotificationDelivery.objects.create(
-            order=order, channel="email", event="order_placed",
-            recipient="email@example.com", status="pending",
+            order=order, channel="sms", event="order_placed",
+            recipient="9876543210", status="pending",
         )
         NotificationDelivery.objects.create(
-            order=order, channel="whatsapp", event="order_placed",
-            recipient="919876543210", status="sent",
+            order=order, channel="sms", event="delivered",
+            recipient="919123456789", status="sent",
         )
         response = self.client.get(reverse("admin_notifications"), {
-            "channel": "whatsapp", "status": "sent",
+            "channel": "sms", "status": "sent",
         })
-
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "919876543210")
-        self.assertNotContains(response, "email@example.com")
+        self.assertContains(response, "919123456789")
+        self.assertNotContains(response, "9876543210")
 
     def test_notification_center_requires_admin_login(self):
         self.client.logout()
@@ -625,8 +624,68 @@ class ApiUsageControlTests(TestCase):
     def test_api_control_center_lists_all_external_providers(self):
         response = self.client.get(reverse('admin_api_control'))
         self.assertEqual(response.status_code, 200)
-        for name in ('Google Maps Routes API', 'WhatsApp Cloud API', 'MSG91 SMS API', 'Cloudinary API', 'Resend Email API'):
+        for name in ('Google Maps Routes API', 'MSG91 SMS API', 'Cloudinary API'):
             self.assertContains(response, name)
+
+    @override_settings(
+        GOOGLE_MAPS_API_KEY="test-routes-api-key",
+        DELIVERY_SHOP_ADDRESS="Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India",
+    )
+    @patch("admin_dashboard.views.requests.post")
+    def test_google_maps_connection_test_checks_a_real_route(self, post):
+        response_mock = post.return_value
+        response_mock.json.return_value = {"routes": [{"distanceMeters": 18400}]}
+        response_mock.raise_for_status.return_value = None
+
+        response = self.client.post(reverse("admin_api_service_test", args=["google_maps"]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(post.call_count, 1)
+        request_kwargs = post.call_args.kwargs
+        self.assertEqual(request_kwargs["json"]["origin"]["address"], "Lakshmi Broliers, Railway Station Road, Uchipuli, Ramanathapuram, Tamil Nadu 623534, India")
+        self.assertEqual(request_kwargs["json"]["destination"]["address"], "Ramanathapuram, Tamil Nadu, India")
+        self.assertEqual(request_kwargs["json"]["travelMode"], "DRIVE")
+        self.assertEqual(request_kwargs["headers"]["X-Goog-FieldMask"], "routes.distanceMeters")
+        self.assertEqual(request_kwargs["headers"]["X-Goog-Api-Key"], "test-routes-api-key")
+        self.assertTrue(ExternalServiceEvent.objects.filter(
+            service="google_maps", action="manual_connection_test", result="success"
+        ).exists())
+
+    @override_settings(GOOGLE_MAPS_API_KEY="")
+    @patch("admin_dashboard.views.requests.post")
+    def test_google_maps_connection_test_reports_missing_key_without_calling_google(self, post):
+        response = self.client.post(reverse("admin_api_service_test", args=["google_maps"]))
+
+        self.assertEqual(response.status_code, 302)
+        post.assert_not_called()
+        self.assertTrue(ExternalServiceEvent.objects.filter(
+            service="google_maps", action="manual_connection_test", result="failed"
+        ).exists())
+
+    @override_settings(GOOGLE_MAPS_API_KEY="test-routes-api-key")
+    @patch("admin_dashboard.views.requests.post")
+    def test_google_maps_connection_test_rejects_empty_route_response(self, post):
+        response_mock = post.return_value
+        response_mock.json.return_value = {"routes": []}
+        response_mock.raise_for_status.return_value = None
+
+        response = self.client.post(reverse("admin_api_service_test", args=["google_maps"]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(ExternalServiceEvent.objects.filter(
+            service="google_maps", action="manual_connection_test", result="failed"
+        ).exists())
+
+    def test_api_control_center_hides_retired_notification_providers(self):
+        response = self.client.get(reverse('admin_api_control'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'WhatsApp Cloud API')
+        self.assertNotContains(response, 'Resend Email API')
+
+    def test_retired_provider_connection_test_is_rejected(self):
+        response = self.client.post(reverse('admin_api_service_test', args=['whatsapp']))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(ExternalServiceEvent.objects.filter(service='whatsapp').exists())
 
     def test_api_control_center_requires_superuser(self):
         self.client.logout()
@@ -637,12 +696,12 @@ class ApiUsageControlTests(TestCase):
 
     def test_admin_can_disable_and_resume_provider(self):
         response = self.client.post(reverse('admin_api_control'), {
-            'service': 'resend', 'action': 'save', 'monthly_free_limit': '3000',
+            'service': 'sms', 'action': 'save', 'monthly_free_limit': '3000',
             'warning_percent': '70', 'pause_percent': '90',
         })
-        control = ExternalServiceControl.objects.get(service='resend')
+        control = ExternalServiceControl.objects.get(service='sms')
         self.assertFalse(control.enabled)
-        self.client.post(reverse('admin_api_control'), {'service': 'resend', 'action': 'resume'})
+        self.client.post(reverse('admin_api_control'), {'service': 'sms', 'action': 'resume'})
         control.refresh_from_db()
         self.assertTrue(control.enabled)
         self.assertFalse(control.paused_automatically)
@@ -669,11 +728,3 @@ class ApiUsageControlTests(TestCase):
             reserve_request('sms', 'test_sms')
         self.assertTrue(ExternalServiceEvent.objects.filter(service='sms', result='blocked').exists())
 
-    @patch('admin_dashboard.views.requests.get')
-    def test_admin_can_run_non_message_whatsapp_connection_check(self, get):
-        get.return_value.raise_for_status.return_value = None
-        get.return_value.json.return_value = {'id': '12345', 'display_phone_number': 'test'}
-        with override_settings(WHATSAPP_CLOUD_ACCESS_TOKEN='test-token', WHATSAPP_PHONE_NUMBER_ID='12345', WHATSAPP_GRAPH_API_VERSION='v22.0'):
-            response = self.client.post(reverse('admin_api_service_test', args=['whatsapp']))
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(ExternalServiceEvent.objects.filter(service='whatsapp', action='manual_connection_test', result='success').exists())

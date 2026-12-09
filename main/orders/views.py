@@ -409,8 +409,6 @@ def Orders(request, product_id):
             'delivery_pricing_status': delivery_quote['status'],
             'delivery_review_note': delivery_quote['review_note'],
             'status': 'pending',
-            'email_opt_in': bool(request.POST.get('email_opt_in')),
-            'whatsapp_opt_in': bool(request.POST.get('whatsapp_opt_in')),
             'sms_opt_in': bool(request.POST.get('sms_opt_in')),
         }
         with transaction.atomic():

@@ -563,25 +563,51 @@ def admin_api_control(request):
 @require_POST
 def admin_api_service_test(request, service):
     import requests
-    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused
+    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused, DEFAULTS
     ensure_service_controls()
+    if service not in DEFAULTS:
+        messages.error(request, 'This integration has been removed.')
+        return redirect('admin_api_control')
     try:
-        reserve_request(service, 'manual_connection_test', essential=False)
         if service == 'google_maps':
-            response = requests.post('https://routes.googleapis.com/directions/v2:computeRoutes',
-                json={'origin': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'destination': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'travelMode': 'DRIVE', 'regionCode': 'IN'},
-                headers={'Content-Type': 'application/json', 'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY, 'X-Goog-FieldMask': 'routes.distanceMeters'}, timeout=12)
+            if not settings.GOOGLE_MAPS_API_KEY:
+                raise RuntimeError('GOOGLE_MAPS_API_KEY is not configured.')
+            if not settings.DELIVERY_SHOP_ADDRESS:
+                raise RuntimeError('DELIVERY_SHOP_ADDRESS is not configured.')
+            # Use a real, nearby destination rather than routing the shop to itself.
+            # This verifies that Routes API can calculate a useful driving distance.
+            payload = {
+                'origin': {'address': settings.DELIVERY_SHOP_ADDRESS},
+                'destination': {'address': 'Ramanathapuram, Tamil Nadu, India'},
+                'travelMode': 'DRIVE',
+                'routingPreference': 'TRAFFIC_UNAWARE',
+                'regionCode': 'IN',
+                'languageCode': 'en-IN',
+                'units': 'METRIC',
+            }
+            response = None
+            reserve_request(service, 'manual_connection_test', essential=False)
+            response = requests.post(
+                'https://routes.googleapis.com/directions/v2:computeRoutes',
+                json=payload,
+                headers={
+                    'Content-Type': 'application/json',
+                    'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY,
+                    'X-Goog-FieldMask': 'routes.distanceMeters',
+                },
+                timeout=(3.05, 12),
+            )
             response.raise_for_status()
-            healthy = bool(response.json().get('routes'))
-        elif service == 'whatsapp':
-            response = requests.get('https://graph.facebook.com/{}/{}'.format(settings.WHATSAPP_GRAPH_API_VERSION, settings.WHATSAPP_PHONE_NUMBER_ID), params={'fields': 'id,display_phone_number'}, headers={'Authorization': 'Bearer ' + settings.WHATSAPP_CLOUD_ACCESS_TOKEN}, timeout=10)
-            response.raise_for_status()
-            healthy = bool(response.json().get('id'))
-        elif service == 'resend':
-            response = requests.get('https://api.resend.com/domains', headers={'Authorization': 'Bearer ' + settings.RESEND_API_KEY}, timeout=10)
-            response.raise_for_status()
-            healthy = response.status_code == 200
-        elif service == 'cloudinary':
+            routes = response.json().get('routes') or []
+            distance_meters = routes[0].get('distanceMeters') if routes else None
+            healthy = isinstance(distance_meters, (int, float)) and distance_meters > 0
+            if not healthy:
+                raise RuntimeError('Google Routes API returned no usable driving distance.')
+            record_result(service, 'manual_connection_test', True, 'Routes API returned a driving distance to Ramanathapuram.')
+            messages.success(request, 'Google Maps Routes API test passed. Driving distance to Ramanathapuram: {:.2f} km.'.format(distance_meters / 1000))
+            return redirect('admin_api_control')
+        reserve_request(service, 'manual_connection_test', essential=False)
+        if service == 'cloudinary':
             import cloudinary.api
             healthy = cloudinary.api.ping().get('status') == 'ok'
         elif service == 'sms':
