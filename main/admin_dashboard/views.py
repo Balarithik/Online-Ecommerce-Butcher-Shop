@@ -624,36 +624,3 @@ def admin_api_service_test(request, service):
         record_result(service, 'manual_connection_test', False, str(exc)[:255])
         messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
     return redirect('admin_api_control')
-
-def admin_api_service_test(request, service):
-    import requests
-    from admin_dashboard.service_control import reserve_request, record_result, ServicePaused, DEFAULTS
-    ensure_service_controls()
-    if service not in DEFAULTS:
-        messages.error(request, 'This integration has been removed.')
-        return redirect('admin_api_control')
-    try:
-        reserve_request(service, 'manual_connection_test', essential=False)
-        if service == 'google_maps':
-            response = requests.post('https://routes.googleapis.com/directions/v2:computeRoutes',
-                json={'origin': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'destination': {'address': settings.DELIVERY_SHOP_ADDRESS}, 'travelMode': 'DRIVE', 'regionCode': 'IN'},
-                headers={'Content-Type': 'application/json', 'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY, 'X-Goog-FieldMask': 'routes.distanceMeters'}, timeout=12)
-            response.raise_for_status()
-            healthy = bool(response.json().get('routes'))
-        elif service == 'cloudinary':
-            import cloudinary.api
-            healthy = cloudinary.api.ping().get('status') == 'ok'
-        elif service == 'sms':
-            if not settings.MSG91_AUTH_KEY:
-                raise RuntimeError('MSG91_AUTH_KEY is not configured')
-            response = requests.get('https://control.msg91.com/api/balance.php', params={'authkey': settings.MSG91_AUTH_KEY, 'type': 4}, timeout=10)
-            response.raise_for_status()
-            healthy = response.status_code == 200
-        else:
-            raise RuntimeError('Unknown service')
-        record_result(service, 'manual_connection_test', healthy, 'Provider connection verified.' if healthy else 'Unexpected provider response.')
-        messages.success(request, 'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.')
-    except (requests.RequestException, RuntimeError, ValueError, ServicePaused) as exc:
-        record_result(service, 'manual_connection_test', False, str(exc)[:255])
-        messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
-    return redirect('admin_api_control')
