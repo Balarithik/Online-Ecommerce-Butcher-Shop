@@ -47,6 +47,20 @@
     #cart-backdrop {
       transition: opacity 0.3s ease;
     }
+
+    /* Remove decorative green/pulse flicker site-wide while keeping useful UI transitions. */
+    .animate-pulse,
+    .animate-ping,
+    .animate-bounce,
+    .pulse,
+    .pulse-dot,
+    .status-pulse,
+    .live-indicator,
+    .flicker,
+    .blinking {
+      animation: none !important;
+      opacity: 1 !important;
+    }
   </style>
 
   <script id="tailwind-config">
