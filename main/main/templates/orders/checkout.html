@@ -594,7 +594,7 @@
 
   function renderDeliveryQuote(data) {
     latestDeliveryQuote = data;
-    document.getElementById('delivery_distance_display').textContent = data.distance_km + ' km';
+    document.getElementById('delivery_distance_display').textContent = data.distance_km === null ? 'Not available' : data.distance_km + ' km';
     document.getElementById('delivery_quote_message').textContent = data.message;
     if (data.status === 'manual_review' || data.delivery_charge === null) {
       document.getElementById('delivery_charge_display').textContent = 'To be confirmed';
