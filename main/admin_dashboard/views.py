@@ -569,46 +569,44 @@ def admin_api_service_test(request, service):
         messages.error(request, 'This integration has been removed.')
         return redirect('admin_api_control')
     try:
+        reserve_request(service, 'manual_connection_test', essential=False)
         if service == 'osrm':
             from orders.delivery import get_osrm_road_distance_km
-            distance_km = get_osrm_road_distance_km('Ramanathapuram, Ramanathapuram, Tamil Nadu, India')
-            record_result(service, 'manual_connection_test', True, 'OSRM returned a driving distance to Ramanathapuram.')
-            messages.success(request, 'OpenStreetMap / OSRM test passed. Driving distance to Ramanathapuram: {:.2f} km.'.format(distance_km))
-            return redirect('admin_api_control')
-        reserve_request(service, 'manual_connection_test', essential=False)
-            response = requests.post(
-                'https://routes.googleapis.com/directions/v2:computeRoutes',
-                json=payload,
-                headers={
-                    'Content-Type': 'application/json',
-                    'X-Goog-Api-Key': settings.GOOGLE_MAPS_API_KEY,
-                    'X-Goog-FieldMask': 'routes.distanceMeters',
-                },
-                timeout=(3.05, 12),
+            distance_km = get_osrm_road_distance_km(
+                'Ramanathapuram, Ramanathapuram, Tamil Nadu, India'
             )
-            response.raise_for_status()
-            routes = response.json().get('routes') or []
-            distance_meters = routes[0].get('distanceMeters') if routes else None
-            healthy = isinstance(distance_meters, (int, float)) and distance_meters > 0
-            if not healthy:
-                raise RuntimeError('Google Routes API returned no usable driving distance.')
-            record_result(service, 'manual_connection_test', True, 'Routes API returned a driving distance to Ramanathapuram.')
-            messages.success(request, 'Google Maps Routes API test passed. Driving distance to Ramanathapuram: {:.2f} km.'.format(distance_meters / 1000))
+            record_result(
+                service, 'manual_connection_test', True,
+                'OSRM returned a driving distance to Ramanathapuram.',
+            )
+            messages.success(
+                request,
+                'OpenStreetMap / OSRM test passed. Driving distance to Ramanathapuram: {:.2f} km.'.format(distance_km),
+            )
             return redirect('admin_api_control')
-        reserve_request(service, 'manual_connection_test', essential=False)
         if service == 'cloudinary':
             import cloudinary.api
             healthy = cloudinary.api.ping().get('status') == 'ok'
         elif service == 'sms':
             if not settings.MSG91_AUTH_KEY:
                 raise RuntimeError('MSG91_AUTH_KEY is not configured')
-            response = requests.get('https://control.msg91.com/api/balance.php', params={'authkey': settings.MSG91_AUTH_KEY, 'type': 4}, timeout=10)
+            response = requests.get(
+                'https://control.msg91.com/api/balance.php',
+                params={'authkey': settings.MSG91_AUTH_KEY, 'type': 4},
+                timeout=10,
+            )
             response.raise_for_status()
             healthy = response.status_code == 200
         else:
             raise RuntimeError('Unknown service')
-        record_result(service, 'manual_connection_test', healthy, 'Provider connection verified.' if healthy else 'Unexpected provider response.')
-        messages.success(request, 'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.')
+        record_result(
+            service, 'manual_connection_test', healthy,
+            'Provider connection verified.' if healthy else 'Unexpected provider response.',
+        )
+        messages.success(
+            request,
+            'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.',
+        )
     except (requests.RequestException, RuntimeError, ValueError, ServicePaused) as exc:
         record_result(service, 'manual_connection_test', False, str(exc)[:255])
         messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
