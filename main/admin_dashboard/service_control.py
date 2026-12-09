@@ -8,10 +8,8 @@ from .models import ExternalServiceControl, ExternalServiceEvent
 
 DEFAULTS = {
     "google_maps": (70000, 70, 90),
-    "whatsapp": (0, 70, 90),
     "sms": (0, 70, 90),
     "cloudinary": (0, 70, 90),
-    "resend": (3000, 70, 90),
 }
 
 
@@ -31,15 +29,6 @@ def _send_admin_alert(service, service_name, percent, count, limit, paused=False
     phone = getattr(settings, 'API_ALERT_PHONE', '')
     message = 'AramCuts API alert: {} usage {}% ({}/{}). {}'.format(service_name, percent, count, limit, 'Service paused.' if paused else 'Please review.')
     sent = False
-    if phone and getattr(settings, 'API_ALERT_WHATSAPP_TEMPLATE', '') and settings.WHATSAPP_CLOUD_ACCESS_TOKEN and settings.WHATSAPP_PHONE_NUMBER_ID:
-        try:
-            response = requests.post('https://graph.facebook.com/{}/{}/messages'.format(settings.WHATSAPP_GRAPH_API_VERSION, settings.WHATSAPP_PHONE_NUMBER_ID),
-                headers={'Authorization': 'Bearer ' + settings.WHATSAPP_CLOUD_ACCESS_TOKEN},
-                json={'messaging_product': 'whatsapp', 'to': phone, 'type': 'template', 'template': {'name': settings.API_ALERT_WHATSAPP_TEMPLATE, 'language': {'code': settings.WHATSAPP_TEMPLATE_LANGUAGE}, 'components': [{'type': 'body', 'parameters': [{'type': 'text', 'text': message[:900]}]}]}}, timeout=10)
-            response.raise_for_status()
-            sent = True
-        except requests.RequestException:
-            pass
     if not sent and phone and getattr(settings, 'API_ALERT_SMS_TEMPLATE_ID', '') and settings.MSG91_AUTH_KEY:
         try:
             digits = ''.join(ch for ch in phone if ch.isdigit())
