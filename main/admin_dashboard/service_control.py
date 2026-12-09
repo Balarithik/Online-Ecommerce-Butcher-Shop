@@ -7,7 +7,6 @@ import requests
 from .models import ExternalServiceControl, ExternalServiceEvent
 
 DEFAULTS = {
-    "osrm": (0, 70, 90),
     "sms": (0, 70, 90),
     "cloudinary": (0, 70, 90),
 }
