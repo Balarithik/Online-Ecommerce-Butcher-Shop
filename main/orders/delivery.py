@@ -105,8 +105,16 @@ def get_osrm_road_distance_km(destination_address):
     if cached is not None:
         return Decimal(str(cached)).quantize(Decimal("0.01"))
 
+    # The shop origin must resolve correctly. If the customer's destination
+    # cannot be resolved (including a geocoder lookup failure), let the caller
+    # apply the configured minimum delivery slab instead of blocking checkout.
     origin = _geocode(SHOP_ADDRESS)
-    destination = _geocode(city)
+    try:
+        destination = _geocode(city)
+    except DeliveryQuoteError as exc:
+        raise DeliveryLocationNotFound(
+            "Customer delivery city could not be resolved."
+        ) from exc
 
     base = getattr(settings, "OSRM_BASE_URL", "https://router.project-osrm.org").rstrip("/")
     coordinates = "{},{};{},{}".format(origin[0], origin[1], destination[0], destination[1])
