@@ -674,7 +674,7 @@ class ApiUsageControlTests(TestCase):
         control.save()
         self.assertEqual(reserve_request('osrm', 'unit_test_call'), 1)
         with self.assertRaises(ServicePaused):
-            reserve_request('google_maps', 'second_test_call')
+            reserve_request('osrm', 'second_test_call')
         control.refresh_from_db()
         self.assertTrue(control.paused_automatically)
         self.assertEqual(control.usage_count, 1)
