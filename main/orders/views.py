@@ -255,7 +255,7 @@ def delivery_quote_api(request):
     charge = quote["delivery_charge"]
     total = None if charge is None else (subtotal + charge).quantize(Decimal("0.01"))
     return JsonResponse({
-        "distance_km": str(quote["distance_km"]),
+        "distance_km": None if quote["distance_km"] is None else str(quote["distance_km"]),
         "delivery_charge": None if charge is None else str(charge),
         "subtotal": str(subtotal),
         "total": None if total is None else str(total),
