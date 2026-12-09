@@ -487,7 +487,7 @@ class OrderTestCase(TestCase):
         response = self.client.post(
             reverse('delivery_quote_api'),
             data=json.dumps({
-                'village_city': 'Ramanathapuram',
+                'village_city': 'Uchipuli',
                 'address': '12/4 Main Road, Uchipuli, Ramanathapuram 623534',
                 'quantity': '1.000',
                 'product_id': self.product.id,
@@ -495,9 +495,9 @@ class OrderTestCase(TestCase):
             content_type='application/json',
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['delivery_charge'], '20.00')
+        self.assertEqual(response.json()['delivery_charge'], '10.00')
         self.assertIsNone(response.json()['distance_km'])
-        self.assertEqual(response.json()['total'], '220.00')
+        self.assertEqual(response.json()['total'], '210.00')
 
     def test_delivery_quote_endpoint_requires_authentication(self):
         response = self.client.post(
