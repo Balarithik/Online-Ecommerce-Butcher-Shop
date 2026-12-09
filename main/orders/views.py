@@ -102,6 +102,7 @@ def _format_cart_response(cart):
     }
 
 
+@never_cache
 def cart_data_api(request):
     cart = get_or_create_cart(request)
     return JsonResponse(_format_cart_response(cart))
