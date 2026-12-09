@@ -116,13 +116,13 @@ class AdminEndpointTests(TestCase):
         )
         NotificationDelivery.objects.create(
             order=order, channel="sms", event="delivered",
-            recipient="919876543210", status="sent",
+            recipient="919123456789", status="sent",
         )
         response = self.client.get(reverse("admin_notifications"), {
             "channel": "sms", "status": "sent",
         })
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "919876543210")
+        self.assertContains(response, "919123456789")
         self.assertNotContains(response, "9876543210")
 
     def test_notification_center_requires_admin_login(self):
