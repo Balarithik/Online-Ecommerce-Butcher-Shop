@@ -260,6 +260,43 @@ class OrderTestCase(TestCase):
         self.assertEqual(Cart.objects.filter(user=other_user).count(), 1)
         self.assertEqual(other_cart['items'], [])
 
+    def test_successful_order_clears_cart_even_when_it_contains_unavailable_products(self):
+        unavailable_product = Products.objects.create(
+            name="Unavailable Test Chicken",
+            price=200.0,
+            description="No longer available",
+            image1="products_images/unavailable.png",
+            is_available=False,
+        )
+        available_product = Products.objects.create(
+            name="Available Test Mutton",
+            price=200.0,
+            description="Available test product",
+            image1="products_images/available.png",
+            is_available=True,
+        )
+        self.client.force_login(self.normal_user)
+        cart, _ = Cart.objects.get_or_create(user=self.normal_user)
+        CartItem.objects.create(
+            cart=cart,
+            product=unavailable_product,
+            quantity=Decimal("1.000"),
+        )
+
+        response = self.client.post(reverse("Orders", kwargs={"product_id": available_product.id}), {
+            "name": "Test Customer",
+            "mobile": "9876543210",
+            "village_city": "Uchipuli",
+            "address": "1 Test Street, Uchipuli",
+            "quantity": "1",
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(cart.items.exists())
+        cart_data = self.client.get(reverse("cart_data_api"))
+        self.assertEqual(cart_data.status_code, 200)
+        self.assertEqual(cart_data.json()["items"], [])
+
     def test_guest_cart_merges_into_account_cart_after_login(self):
         guest_client = Client()
         guest_client.post(reverse('cart_add_api'), {'product_id': self.product.id, 'qty': '0.500'})
