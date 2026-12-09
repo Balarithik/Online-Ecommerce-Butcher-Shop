@@ -831,7 +831,12 @@
         input.value = token;
       });
     }
-    window.addEventListener('pageshow', syncCsrfFormTokens);
+    window.addEventListener('pageshow', (event) => {
+      syncCsrfFormTokens();
+      // Browsers may restore the previous cart page from the back-forward cache.
+      // Re-fetch server state so a completed order is not shown as still in cart.
+      if (event.persisted) AramCart.sync();
+    });
     document.addEventListener('submit', syncCsrfFormTokens, true);
     document.addEventListener('DOMContentLoaded', syncCsrfFormTokens);
   </script>
