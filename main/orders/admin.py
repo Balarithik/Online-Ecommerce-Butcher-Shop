@@ -6,35 +6,18 @@ from . import models
 @admin.register(models.Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
-        "order_id", "name", "mobile", "status", "delivery_distance_km",
-        "delivery_charge", "delivery_pricing_status", "created_at",
+        "order_id", "name", "mobile", "delivery_city", "status",
+        "delivery_charge", "created_at",
     )
-    list_filter = ("status", "delivery_pricing_status", "payment_method", "created_at")
-    search_fields = ("order_id", "name", "mobile", "location")
-    readonly_fields = ("delivery_distance_km", "created_at", "placement_token")
+    list_filter = ("status", "payment_method", "created_at")
+    search_fields = ("order_id", "name", "mobile", "location", "delivery_city")
+    readonly_fields = ("created_at", "placement_token")
     fieldsets = (
         ("Order", {"fields": ("user", "product_name", "product_id", "name", "mobile", "quantity", "price", "status")}),
-        ("Delivery", {"fields": ("location", "latitude", "longitude", "delivery_slot", "delivery_distance_km", "delivery_charge", "delivery_pricing_status", "delivery_review_note", "instructions")}),
+        ("Delivery", {"fields": ("location", "delivery_city", "delivery_slot", "delivery_charge", "instructions")}),
         ("Payment", {"fields": ("payment_method", "cut_preference", "sms_opt_in")}),
         ("System", {"fields": ("placement_token", "created_at")}),
     )
-
-
-@admin.register(models.DeliveryPricingConfig)
-class DeliveryPricingConfigAdmin(admin.ModelAdmin):
-    list_display = ("free_delivery_enabled", "free_delivery_minimum_order", "manual_review_distance_km")
-
-    def has_add_permission(self, request):
-        return not models.DeliveryPricingConfig.objects.exists()
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-@admin.register(models.DeliveryRateSlab)
-class DeliveryRateSlabAdmin(admin.ModelAdmin):
-    list_display = ("min_distance_km", "max_distance_km", "delivery_charge")
-    ordering = ("min_distance_km",)
 
 
 @admin.register(models.NotificationDelivery)
