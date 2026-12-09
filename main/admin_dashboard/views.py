@@ -564,6 +564,7 @@ def admin_api_control(request):
 def admin_api_service_test(request, service):
     import requests
     from admin_dashboard.service_control import reserve_request, record_result, ServicePaused, DEFAULTS
+    from orders.delivery import DeliveryQuoteError
     ensure_service_controls()
     if service not in DEFAULTS:
         messages.error(request, 'This integration has been removed.')
@@ -607,7 +608,7 @@ def admin_api_service_test(request, service):
             request,
             'Provider connection test passed.' if healthy else 'Provider returned an unexpected response.',
         )
-    except (requests.RequestException, RuntimeError, ValueError, ServicePaused) as exc:
+    except (requests.RequestException, RuntimeError, ValueError, ServicePaused, DeliveryQuoteError) as exc:
         record_result(service, 'manual_connection_test', False, str(exc)[:255])
         messages.error(request, 'Provider test failed: {}'.format(str(exc)[:180]))
     return redirect('admin_api_control')
