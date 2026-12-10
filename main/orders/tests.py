@@ -85,7 +85,7 @@ class OrderTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Lakshmi Broliers Order Center')
 
-    def test_my_orders_displays_each_persisted_order_id_not_customer_order_count(self):
+    def test_my_orders_hides_internal_order_ids_from_customers(self):
         first = Order.objects.create(
             user=self.normal_user, product_name=self.product.name,
             product_id=self.product.id, name='Normal', mobile='9876543210',
@@ -101,9 +101,10 @@ class OrderTestCase(TestCase):
         response = self.client.get(reverse('my_orders'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, f'Order #{first.order_id}')
-        self.assertContains(response, f'Order #{second.order_id}')
-        self.assertNotContains(response, 'Order #0')
+        self.assertContains(response, 'Your order')
+        self.assertNotContains(response, f'Order #{first.order_id}')
+        self.assertNotContains(response, f'Order #{second.order_id}')
+        self.assertNotContains(response, f'query%20about%20Order%20%23{first.order_id}')
 
     def test_checkout_uses_saved_account_address_without_manual_entry(self):
         self.normal_user.first_name = 'Normal Customer'
