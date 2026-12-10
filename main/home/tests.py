@@ -264,6 +264,7 @@ class CustomerFeedbackTests(TestCase):
         response = self.client.get(reverse("order_confirmation", args=[order.order_id]))
 
         self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, f"#{order.order_id}")
         self.assertContains(response, 'id="order-feedback"')
         self.assertContains(response, "How was your ordering experience?")
         self.assertContains(response, 'name="category"')
