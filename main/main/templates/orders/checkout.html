@@ -471,6 +471,14 @@
   let quoteRequestId = 0;
   let quoteReady = false;
 
+  function setSummaryTotal(value, calculating = false) {
+    const totalElement = document.getElementById('summary_total');
+    totalElement.textContent = value;
+    totalElement.classList.toggle('animate-pulse', calculating);
+    totalElement.classList.toggle('opacity-70', calculating);
+    totalElement.setAttribute('aria-live', 'polite');
+  }
+
   function updatePricing() {
     const total = (unitPrice * currentQty).toFixed(2);
     document.getElementById('hidden_quantity').value = currentQty.toFixed(3);
@@ -480,11 +488,13 @@
     document.getElementById('summary_subtotal').textContent = `₹${total}`;
     if (latestDeliveryQuote && latestDeliveryQuote.status === 'quoted' && latestDeliveryQuote.delivery_charge !== null) {
       const payable = (parseFloat(total) + Number(latestDeliveryQuote.delivery_charge)).toFixed(2);
-      document.getElementById('summary_total').textContent = '₹' + payable;
+      setSummaryTotal('₹' + payable);
     } else if (latestDeliveryQuote && latestDeliveryQuote.status === 'manual_review') {
-      document.getElementById('summary_total').textContent = 'To be confirmed';
+      setSummaryTotal('To be confirmed');
     } else {
-      document.getElementById('summary_total').textContent = 'Calculate delivery';
+      const hasAddress = document.getElementById('hidden_address').value.trim().length >= 10
+        && document.getElementById('hidden_village_city').value.trim();
+      setSummaryTotal(hasAddress ? 'Calculating…' : 'Add delivery address', Boolean(hasAddress));
     }
   }
 
@@ -610,7 +620,7 @@
     } else {
       document.getElementById('delivery_charge_display').textContent = Number(data.delivery_charge) === 0 ? 'FREE' : '₹' + Number(data.delivery_charge).toFixed(2);
       const total = (Number(data.subtotal) + Number(data.delivery_charge)).toFixed(2);
-      document.getElementById('summary_total').textContent = '₹' + total;
+      setSummaryTotal('₹' + total);
     }
   }
 
@@ -627,6 +637,7 @@
     }
     const requestId = ++quoteRequestId;
     document.getElementById('delivery_quote_message').textContent = 'Calculating delivery charge…';
+    setSummaryTotal('Calculating…', true);
     const csrfToken = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
     try {
       const response = await fetch('{{ delivery_quote_url }}', {
@@ -651,7 +662,7 @@
       document.getElementById('delivery_distance_display').textContent = villageCity || 'Unavailable';
       document.getElementById('delivery_charge_display').textContent = 'Try again';
       document.getElementById('delivery_quote_message').textContent = error.message;
-      document.getElementById('summary_total').textContent = 'Awaiting delivery quote';
+      setSummaryTotal('Try again');
       return false;
     }
   }
@@ -661,6 +672,9 @@
     quoteRequestId += 1;
     latestDeliveryQuote = null;
     quoteReady = false;
+    const hasAddress = document.getElementById('hidden_address').value.trim().length >= 10
+      && document.getElementById('hidden_village_city').value.trim();
+    setSummaryTotal(hasAddress ? 'Calculating…' : 'Add delivery address', Boolean(hasAddress));
     quoteTimer = setTimeout(fetchDeliveryQuote, 650);
   }
 
