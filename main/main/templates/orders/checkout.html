@@ -448,7 +448,7 @@
             <span class="text-xs font-semibold text-on-surface-variant">Total Payable</span>
             <p class="text-xs text-emerald-700 font-bold">Inclusive of all taxes</p>
           </div>
-          <span class="text-2xl font-black text-primary" id="summary_total">₹0.00</span>
+          <span class="text-sm sm:text-base font-bold text-primary whitespace-nowrap" id="summary_total" aria-live="polite">—</span>
         </div>
 
         <!-- Submit Button -->
@@ -483,6 +483,18 @@
   let quoteRequestId = 0;
   let quoteReady = false;
 
+  function setSummaryTotal(value, loading = false) {
+    const summary = document.getElementById('summary_total');
+    summary.textContent = value;
+    summary.classList.toggle('animate-pulse', loading);
+    summary.classList.toggle('text-sm', loading);
+    summary.classList.toggle('sm:text-base', loading);
+    summary.classList.toggle('text-2xl', !loading);
+    summary.classList.toggle('font-black', !loading);
+    summary.classList.toggle('font-bold', loading);
+    summary.classList.toggle('whitespace-nowrap', loading);
+  }
+
   function updatePricing() {
     const total = (unitPrice * currentQty).toFixed(2);
     document.getElementById('hidden_quantity').value = currentQty.toFixed(3);
@@ -492,11 +504,11 @@
     document.getElementById('summary_subtotal').textContent = `₹${total}`;
     if (latestDeliveryQuote && latestDeliveryQuote.status === 'quoted' && latestDeliveryQuote.delivery_charge !== null) {
       const payable = (parseFloat(total) + Number(latestDeliveryQuote.delivery_charge)).toFixed(2);
-      document.getElementById('summary_total').textContent = '₹' + payable;
+      setSummaryTotal('₹' + payable);
     } else if (latestDeliveryQuote && latestDeliveryQuote.status === 'manual_review') {
-      document.getElementById('summary_total').textContent = 'To be confirmed';
+      setSummaryTotal('To be confirmed');
     } else {
-      document.getElementById('summary_total').textContent = 'Calculate delivery';
+      setSummaryTotal('—');
     }
   }
 
@@ -613,11 +625,11 @@
     document.getElementById('delivery_quote_message').textContent = data.message;
     if (data.status === 'manual_review' || data.delivery_charge === null) {
       document.getElementById('delivery_charge_display').textContent = 'To be confirmed';
-      document.getElementById('summary_total').textContent = 'To be confirmed';
+      setSummaryTotal('To be confirmed');
     } else {
       document.getElementById('delivery_charge_display').textContent = Number(data.delivery_charge) === 0 ? 'FREE' : '₹' + Number(data.delivery_charge).toFixed(2);
       const total = (Number(data.subtotal) + Number(data.delivery_charge)).toFixed(2);
-      document.getElementById('summary_total').textContent = '₹' + total;
+      setSummaryTotal('₹' + total);
     }
   }
 
@@ -633,6 +645,7 @@
     }
     const requestId = ++quoteRequestId;
     document.getElementById('delivery_quote_message').textContent = 'Calculating road distance…';
+    setSummaryTotal('Calculating…', true);
     const csrfToken = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
     try {
       const response = await fetch('{{ delivery_quote_url }}', {
@@ -656,7 +669,7 @@
       document.getElementById('delivery_distance_display').textContent = 'Unavailable';
       document.getElementById('delivery_charge_display').textContent = 'Try again';
       document.getElementById('delivery_quote_message').textContent = error.message;
-      document.getElementById('summary_total').textContent = 'Awaiting delivery quote';
+      setSummaryTotal('Unavailable');
       return false;
     }
   }
@@ -666,6 +679,12 @@
     quoteRequestId += 1;
     latestDeliveryQuote = null;
     quoteReady = false;
+    const address = document.getElementById('hidden_address').value.trim();
+    if (address.length >= 10) {
+      setSummaryTotal('Calculating…', true);
+    } else {
+      setSummaryTotal('—');
+    }
     quoteTimer = setTimeout(fetchDeliveryQuote, 650);
   }
 
