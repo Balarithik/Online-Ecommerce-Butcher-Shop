@@ -436,7 +436,7 @@
             <span class="text-xs font-semibold text-on-surface-variant">Total Payable</span>
             <p class="text-xs text-emerald-700 font-bold">Inclusive of all taxes</p>
           </div>
-          <span class="text-2xl font-black text-primary" id="summary_total">₹0.00</span>
+          <span class="text-xl md:text-2xl font-black text-primary whitespace-nowrap text-right" id="summary_total" aria-live="polite">₹0.00</span>
         </div>
 
         <!-- Submit Button -->
@@ -471,6 +471,13 @@
   let quoteRequestId = 0;
   let quoteReady = false;
 
+  function setSummaryStatus(message, isCalculating = false) {
+    const totalElement = document.getElementById('summary_total');
+    totalElement.textContent = message;
+    totalElement.classList.toggle('animate-pulse', isCalculating);
+    totalElement.setAttribute('aria-label', isCalculating ? 'Calculating delivery charge' : message);
+  }
+
   function updatePricing() {
     const total = (unitPrice * currentQty).toFixed(2);
     document.getElementById('hidden_quantity').value = currentQty.toFixed(3);
@@ -482,9 +489,10 @@
       const payable = (parseFloat(total) + Number(latestDeliveryQuote.delivery_charge)).toFixed(2);
       document.getElementById('summary_total').textContent = '₹' + payable;
     } else if (latestDeliveryQuote && latestDeliveryQuote.status === 'manual_review') {
-      document.getElementById('summary_total').textContent = 'To be confirmed';
+      setSummaryStatus('To be confirmed');
     } else {
-      document.getElementById('summary_total').textContent = 'Calculate delivery';
+      const hasAddress = document.getElementById('hidden_address').value.trim().length >= 10 && !!document.getElementById('hidden_village_city').value.trim();
+      setSummaryStatus(hasAddress ? 'Calculating…' : 'Add address', hasAddress);
     }
   }
 
@@ -602,6 +610,7 @@
 
   function renderDeliveryQuote(data) {
     latestDeliveryQuote = data;
+    document.getElementById('summary_total').classList.remove('animate-pulse');
     document.getElementById('delivery_distance_display').textContent = document.getElementById('hidden_village_city').value || 'Not entered';
     document.getElementById('delivery_quote_message').textContent = data.message;
     if (data.status === 'manual_review' || data.delivery_charge === null) {
@@ -622,11 +631,13 @@
       document.getElementById('delivery_distance_display').textContent = 'Enter address';
       document.getElementById('delivery_charge_display').textContent = 'Pending';
       document.getElementById('delivery_quote_message').textContent = 'Enter a complete delivery address to calculate the charge.';
+      setSummaryStatus('Add address');
       updatePricing();
       return false;
     }
     const requestId = ++quoteRequestId;
     document.getElementById('delivery_quote_message').textContent = 'Calculating delivery charge…';
+    setSummaryStatus('Calculating…', true);
     const csrfToken = document.querySelector('[name="csrfmiddlewaretoken"]')?.value || '';
     try {
       const response = await fetch('{{ delivery_quote_url }}', {
@@ -651,7 +662,7 @@
       document.getElementById('delivery_distance_display').textContent = villageCity || 'Unavailable';
       document.getElementById('delivery_charge_display').textContent = 'Try again';
       document.getElementById('delivery_quote_message').textContent = error.message;
-      document.getElementById('summary_total').textContent = 'Awaiting delivery quote';
+      setSummaryStatus('Try again');
       return false;
     }
   }
