@@ -174,14 +174,6 @@
     <div
       class="max-w-[1280px] mx-auto px-margin-mobile md:px-margin-desktop h-16 md:h-20 flex items-center justify-between gap-4">
 
-      <!-- Mobile menu button integrated into the header -->
-      <button id="mobileSideNavToggle" type="button" aria-label="Open navigation menu"
-        aria-controls="mobileSideNav" aria-expanded="false"
-        onclick="toggleMobileSideNav(true)"
-        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-        <span class="material-symbols-outlined text-[24px]">menu</span>
-      </button>
-
       <!-- Brand Logo & Delivery Pin -->
       <div class="flex min-w-0 items-center gap-3 sm:gap-6">
         <a href="{% url 'home' %}" class="flex items-center gap-2.5 group">
@@ -481,80 +473,54 @@
     </div>
   </footer>
 
-  <!-- Mobile Side Navigation: closed by default, overlays without shifting page content -->
-  <div id="mobileSideNavBackdrop" aria-hidden="true"
-    onclick="toggleMobileSideNav(false)"
-    class="pointer-events-none fixed inset-0 z-40 bg-black/40 opacity-0 transition-opacity duration-200 md:hidden"></div>
-
-  <nav id="mobileSideNav" aria-label="Mobile navigation" aria-hidden="true"
-    class="fixed bottom-0 left-0 top-0 z-50 flex w-[min(78vw,280px)] -translate-x-full flex-col border-r border-outline-variant/60 bg-surface-container-lowest shadow-2xl transition-transform duration-200 ease-out md:hidden">
-    <div class="flex items-center justify-between border-b border-outline-variant/60 px-4 py-5">
-      <span class="text-lg font-extrabold text-primary">Lakshmi Broliers</span>
-      <button type="button" aria-label="Close navigation menu" onclick="toggleMobileSideNav(false)"
-        class="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-        <span class="material-symbols-outlined">close</span>
-      </button>
-    </div>
-    <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
-      <a href="{% url 'home' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 {% if request.path == '/' %}bg-primary/10 font-bold text-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined">home</span><span>Home</span>
+  <!-- Mobile Bottom Navigation -->
+  <nav aria-label="Mobile navigation"
+    class="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/70 bg-white/95 backdrop-blur-lg shadow-[0_-4px_18px_rgba(0,0,0,0.08)] pb-[env(safe-area-inset-bottom)] md:hidden">
+    <div class="mx-auto grid h-16 max-w-lg grid-cols-5 items-stretch px-1">
+      <a href="{% url 'home' %}" aria-label="Home"
+        class="flex flex-col items-center justify-center gap-1 {% if request.path == '/' %}text-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">home</span>
+        <span class="text-[10px] font-semibold">Home</span>
       </a>
-      <a href="{% url 'products' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 {% if '/products/' in request.path %}bg-primary/10 font-bold text-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined">storefront</span><span>Products</span>
+      <a href="{% url 'products' %}" aria-label="Products"
+        class="flex flex-col items-center justify-center gap-1 {% if '/products/' in request.path %}text-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">storefront</span>
+        <span class="text-[10px] font-semibold">Products</span>
       </a>
-      <button type="button" onclick="toggleMobileSideNav(false); AramCart.openDrawer()"
-        class="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-on-surface-variant hover:bg-surface-container-low">
-        <span class="material-symbols-outlined text-primary">shopping_cart</span>
-        <span class="flex-1">Cart</span>
-        <span id="mobile-cart-badge" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">0</span>
+      <button type="button" onclick="AramCart.openDrawer()" aria-label="Open cart"
+        class="relative flex flex-col items-center justify-center gap-1 text-on-surface-variant">
+        <span class="relative">
+          <span class="material-symbols-outlined text-[22px] text-primary">shopping_cart</span>
+          <span id="mobile-bottom-cart-badge" class="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">0</span>
+        </span>
+        <span class="text-[10px] font-semibold">Cart</span>
       </button>
-      <a href="{% url 'my_orders' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 {% if '/orders/' in request.path and not 'checkout' in request.path %}bg-primary/10 font-bold text-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined">receipt_long</span><span>Orders</span>
+      <a href="{% url 'my_orders' %}" aria-label="Orders"
+        class="flex flex-col items-center justify-center gap-1 {% if '/orders/' in request.path and not 'checkout' in request.path %}text-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">receipt_long</span>
+        <span class="text-[10px] font-semibold">Orders</span>
       </a>
       {% if request.user.is_authenticated %}
-      <a href="{% url 'customer_account' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 text-on-surface-variant hover:bg-surface-container-low">
-        <span class="material-symbols-outlined">account_circle</span><span>Account</span>
+      <a href="{% url 'customer_account' %}" aria-label="Account"
+        class="flex flex-col items-center justify-center gap-1 text-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]">account_circle</span>
+        <span class="text-[10px] font-semibold">Account</span>
       </a>
       {% else %}
-      <a href="{% url 'customer_login' %}" class="flex items-center gap-4 rounded-xl px-4 py-3 text-on-surface-variant hover:bg-surface-container-low">
-        <span class="material-symbols-outlined">login</span><span>Sign In</span>
+      <a href="{% url 'customer_login' %}" aria-label="Sign in"
+        class="flex flex-col items-center justify-center gap-1 text-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]">login</span>
+        <span class="text-[10px] font-semibold">Sign In</span>
       </a>
       {% endif %}
     </div>
   </nav>
 
-  <script>
-    function toggleMobileSideNav(open) {
-      const nav = document.getElementById('mobileSideNav');
-      const backdrop = document.getElementById('mobileSideNavBackdrop');
-      const toggle = document.getElementById('mobileSideNavToggle');
-      if (!nav || !backdrop || !toggle) return;
-
-      nav.classList.toggle('-translate-x-full', !open);
-      nav.classList.toggle('translate-x-0', open);
-      backdrop.classList.toggle('opacity-0', !open);
-      backdrop.classList.toggle('pointer-events-none', !open);
-      backdrop.classList.toggle('opacity-100', open);
-      toggle.setAttribute('aria-expanded', String(open));
-      nav.setAttribute('aria-hidden', String(!open));
-      document.body.classList.toggle('overflow-hidden', open);
-
-      if (open) {
-        nav.querySelector('button[aria-label="Close navigation menu"]')?.focus();
-      } else {
-        toggle.focus();
-      }
+  <style>
+    @media (max-width: 767px) {
+      body { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
     }
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') {
-        const nav = document.getElementById('mobileSideNav');
-        if (nav && !nav.classList.contains('-translate-x-full')) {
-          toggleMobileSideNav(false);
-        }
-      }
-    });
-  </script>
+  </style>
 
   <!-- GLOBAL ARAMCART JAVASCRIPT ENGINE -->
   <script>
@@ -794,7 +760,7 @@
 
       // Update nav badges
       const countBadge = document.getElementById('cart-badge-count');
-      const mobileBadge = document.getElementById('mobile-cart-badge');
+      const mobileBadge = document.getElementById('mobile-bottom-cart-badge');
       const navTotal = document.getElementById('cart-nav-total');
       if (countBadge) countBadge.textContent = count;
       if (mobileBadge) mobileBadge.textContent = count;
