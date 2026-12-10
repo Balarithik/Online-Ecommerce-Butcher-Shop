@@ -106,7 +106,7 @@ class OrderTestCase(TestCase):
         self.assertNotContains(response, f'Order #{second.order_id}')
         self.assertNotContains(response, f'query%20about%20Order%20%23{first.order_id}')
         self.assertContains(response, 'I%20need%20help%20with%20my%20order%20placed%20on')
-        self.assertContains(response, self.product.name.replace(' ', '%20'))
+        self.assertContains(response, self.product.name.replace(' ', '+'))
 
     def test_checkout_uses_saved_account_address_without_manual_entry(self):
         self.normal_user.first_name = 'Normal Customer'
