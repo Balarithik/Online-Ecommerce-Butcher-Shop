@@ -462,6 +462,19 @@
 
 </main>
 
+<style>
+  @keyframes delivery-calculating-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.42; }
+  }
+  #summary_total.delivery-calculating {
+    animation: delivery-calculating-pulse 1.1s ease-in-out infinite !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #summary_total.delivery-calculating { animation: none !important; opacity: 1 !important; }
+  }
+</style>
+
 <script>
   const unitPrice = parseFloat("{{ product.display_price }}") || 0;
   let currentQty = parseFloat("{{ qty }}") || 1.0;
@@ -474,7 +487,7 @@
   function setSummaryStatus(message, isCalculating = false) {
     const totalElement = document.getElementById('summary_total');
     totalElement.textContent = message;
-    totalElement.classList.toggle('animate-pulse', isCalculating);
+    totalElement.classList.toggle('delivery-calculating', isCalculating);
     totalElement.setAttribute('aria-label', isCalculating ? 'Calculating delivery charge' : message);
   }
 
@@ -492,7 +505,7 @@
       setSummaryStatus('To be confirmed');
     } else {
       const hasAddress = document.getElementById('hidden_address').value.trim().length >= 10 && !!document.getElementById('hidden_village_city').value.trim();
-      setSummaryStatus(hasAddress ? 'Calculating…' : 'Add address', hasAddress);
+      setSummaryStatus(hasAddress ? 'Calculating…' : '—', hasAddress);
     }
   }
 
@@ -610,7 +623,7 @@
 
   function renderDeliveryQuote(data) {
     latestDeliveryQuote = data;
-    document.getElementById('summary_total').classList.remove('animate-pulse');
+    document.getElementById('summary_total').classList.remove('delivery-calculating');
     document.getElementById('delivery_distance_display').textContent = document.getElementById('hidden_village_city').value || 'Not entered';
     document.getElementById('delivery_quote_message').textContent = data.message;
     if (data.status === 'manual_review' || data.delivery_charge === null) {
@@ -631,7 +644,7 @@
       document.getElementById('delivery_distance_display').textContent = 'Enter address';
       document.getElementById('delivery_charge_display').textContent = 'Pending';
       document.getElementById('delivery_quote_message').textContent = 'Enter a complete delivery address to calculate the charge.';
-      setSummaryStatus('Add address');
+      setSummaryStatus('—');
       updatePricing();
       return false;
     }
