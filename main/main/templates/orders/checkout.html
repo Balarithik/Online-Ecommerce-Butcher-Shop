@@ -672,6 +672,8 @@
     quoteRequestId += 1;
     latestDeliveryQuote = null;
     quoteReady = false;
+    const hasAddress = document.getElementById('hidden_address').value.trim().length >= 10 && !!document.getElementById('hidden_village_city').value.trim();
+    setSummaryStatus(hasAddress ? 'Calculating…' : 'Add address', hasAddress);
     quoteTimer = setTimeout(fetchDeliveryQuote, 650);
   }
 
