@@ -265,6 +265,7 @@ class CustomerFeedbackTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, f"#{order.order_id}")
+        self.assertContains(response, "We have received your order and our team will begin preparing it shortly.")
         self.assertContains(response, 'id="order-feedback"')
         self.assertContains(response, "How was your ordering experience?")
         self.assertContains(response, 'name="category"')
