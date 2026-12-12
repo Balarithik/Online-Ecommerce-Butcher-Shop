@@ -31,7 +31,7 @@ def main():
         account_response = signup_page.goto(BASE_URL + "/account/")
         assert account_response and account_response.status == 200
         expect(signup_page.get_by_text("Your customer ID")).to_be_visible()
-        expect(signup_page.locator('input[name="mobile"]')).to_have_value(TEST_MOBILE)
+        expect(signup_page.locator('form').first.locator('input[name="mobile"]')).to_have_value(TEST_MOBILE)
         expect(signup_page.locator('input[name="username"]')).to_have_count(0)
 
         # A separate browser context proves password login works independently
