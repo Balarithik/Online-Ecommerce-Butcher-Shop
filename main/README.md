@@ -184,7 +184,7 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 
 ## Production hardening
 
-- Customer login is limited to 5 failed attempts per source IP per 15-minute cache window; signup is limited to 10. The current default Django local-memory cache is suitable for a single web instance. Before running multiple web instances, configure a shared cache backend so limits apply across instances.
+- Customer login is limited to 5 failed attempts per source IP per 15-minute cache window; signup is limited to 10. Local development and tests use Django's local-memory cache. Production uses Django's database-backed cache (`django_cache`), shared by Gunicorn workers and app instances connected to the same database. The cache table is created automatically by the Docker entrypoint and native Procfile.
 - Production responses add a CSP in report-only mode, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. Review browser console reports and third-party assets before changing CSP to enforcement mode.
 - HSTS is enabled for one year and includes subdomains when `DEBUG=False`; serve the site only over HTTPS.
 - The delivery allowlist is optional for backward compatibility. Configure the complete owner-approved list before public launch; do not copy the example list without verifying delivery coverage.
