@@ -12,7 +12,7 @@ def normalize_and_deduplicate_mobile_numbers(apps, schema_editor):
 
     for profile in Profile.objects.using(db).order_by("pk").iterator():
         raw = profile.mobile or ""
-        digits = re.sub(r"\\D", "", raw)
+        digits = re.sub(r"\D, "", raw)
         if len(digits) == 12 and digits.startswith("91"):
             digits = digits[2:]
         if len(digits) != 10 or digits in seen:
@@ -27,7 +27,7 @@ def normalize_and_deduplicate_mobile_numbers(apps, schema_editor):
                     user_id=profile.user_id
                 ).order_by("-order_id").first()
             candidate = (address.mobile if address else order.mobile if order else "") or ""
-            candidate_digits = re.sub(r"\\D", "", candidate)
+            candidate_digits = re.sub(r"\D, "", candidate)
             if len(candidate_digits) == 12 and candidate_digits.startswith("91"):
                 candidate_digits = candidate_digits[2:]
             if len(candidate_digits) == 10 and candidate_digits not in seen:
