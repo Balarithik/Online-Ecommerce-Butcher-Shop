@@ -39,6 +39,8 @@ class OrderTestCase(TestCase):
             password="userpassword",
             email="user@test.com"
         )
+        self.normal_user.customer_profile.mobile = "9876543210"
+        self.normal_user.customer_profile.save(update_fields=["mobile"])
         self.delivery_quote_patcher = patch(
             "orders.views.calculate_delivery_quote",
             return_value={
@@ -305,7 +307,7 @@ class OrderTestCase(TestCase):
         guest_cart = Cart.objects.get(user__isnull=True)
 
         response = guest_client.post(reverse('customer_login'), {
-            'username': 'normal',
+            'mobile': '9876543210',
             'password': 'userpassword',
             'next': reverse('cart'),
         })
