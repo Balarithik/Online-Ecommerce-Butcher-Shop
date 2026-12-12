@@ -596,38 +596,42 @@ class OrderTestCase(TestCase):
 
 
 class DeliveryPricingServiceTests(TestCase):
-    def test_uchipuli_uses_same_city_fee(self):
+    def test_uchipuli_uses_nearest_distance_slab(self):
         quote = calculate_delivery_quote(" Uchipuli ")
         self.assertEqual(quote["delivery_charge"], Decimal("10.00"))
-        self.assertEqual(quote["status"], "quoted")
+        self.assertEqual(quote["distance_km"], Decimal("0.0"))
+        self.assertEqual(quote["village"], "Uchipuli")
 
-    def test_other_city_uses_flat_fee(self):
-        quote = calculate_delivery_quote("Ramanathapuram")
-        self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
-        self.assertEqual(quote["status"], "quoted")
+    def test_villages_are_priced_by_distance_slab(self):
+        self.assertEqual(calculate_delivery_quote("Irumeni")["delivery_charge"], Decimal("10.00"))
+        self.assertEqual(calculate_delivery_quote("Pudumadam")["delivery_charge"], Decimal("20.00"))
+        self.assertEqual(calculate_delivery_quote("Panaikulam")["delivery_charge"], Decimal("30.00"))
+        self.assertEqual(calculate_delivery_quote("Vedalai")["delivery_charge"], Decimal("30.00"))
+        self.assertEqual(calculate_delivery_quote("Mandapam")["delivery_charge"], Decimal("40.00"))
+        self.assertEqual(calculate_delivery_quote("Kusavankudi")["delivery_charge"], Decimal("50.00"))
 
-    def test_city_comparison_is_case_and_whitespace_insensitive(self):
-        quote = calculate_delivery_quote("  UCHIPULI ")
+    def test_village_matching_is_case_and_whitespace_insensitive(self):
+        quote = calculate_delivery_quote("  UCHIPPULI ")
         self.assertEqual(quote["delivery_charge"], Decimal("10.00"))
+        self.assertEqual(quote["village"], "Uchipuli")
 
-    def test_empty_city_is_rejected(self):
-        with self.assertRaises(ValueError):
-            calculate_delivery_quote("")
-
-    @override_settings(DELIVERY_SERVICEABLE_CITIES=("uchipuli", "ramanathapuram"))
-    def test_delivery_allowlist_accepts_configured_cities_case_insensitively(self):
-        self.assertEqual(validate_serviceable_city(" UCHIPULI "), "uchipuli")
-        quote = calculate_delivery_quote("Ramanathapuram")
-        self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
-
-    @override_settings(DELIVERY_SERVICEABLE_CITIES=("uchipuli", "ramanathapuram"))
-    def test_delivery_allowlist_rejects_unapproved_cities(self):
-        with self.assertRaisesMessage(ValueError, "delivery is not currently available"):
+    def test_unknown_or_out_of_area_city_is_rejected(self):
+        with self.assertRaisesMessage(ValueError, "Choose a village from the suggestions"):
             calculate_delivery_quote("Madurai")
 
-    @override_settings(DELIVERY_SERVICEABLE_CITIES=())
-    def test_empty_delivery_allowlist_preserves_existing_v1_city_pricing(self):
-        self.assertEqual(
-            calculate_delivery_quote("Vedalai")["delivery_charge"],
-            Decimal("20.00"),
-        )
+    def test_empty_city_is_rejected(self):
+        with self.assertRaisesMessage(ValueError, "Enter your village or city"):
+            calculate_delivery_quote("")
+
+    def test_village_suggestions_api_filters_prefix_and_returns_pricing(self):
+        response = self.client.get(reverse("delivery_area_suggestions_api"), {"q": "pud"})
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        self.assertTrue(results)
+        self.assertEqual(results[0]["name"], "Pudumadam")
+        self.assertIn("₹20", results[0]["label"])
+
+    def test_village_suggestions_api_returns_empty_for_unknown_query(self):
+        response = self.client.get(reverse("delivery_area_suggestions_api"), {"q": "zzzz"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"], [])
