@@ -19,17 +19,20 @@ Copy repo-root `.env.example` to `main/.env` (never commit `.env`).
 
 | Variable | Use |
 |----------|-----|
-| `SECRET_KEY` | Django secret (required when `DEBUG=False`) |\n| `DJANGO_SUPERUSER_USERNAME` | Initial admin username (required for automatic bootstrap) |\n| `DJANGO_SUPERUSER_EMAIL` | Initial admin email (required for automatic bootstrap) |\n| `DJANGO_SUPERUSER_PASSWORD` | Initial admin password (required for automatic bootstrap) |
+| `SECRET_KEY` | Django secret (required when `DEBUG=False`) |
+| `DJANGO_SUPERUSER_USERNAME` | Initial admin username (required for automatic bootstrap) |
+| `DJANGO_SUPERUSER_EMAIL` | Initial admin email (required for automatic bootstrap) |
+| `DJANGO_SUPERUSER_PASSWORD` | Initial admin password (required for automatic bootstrap) |
 | `DEBUG` | `True` locally; `False` in production |
 | `ALLOWED_HOSTS` | Comma-separated hostnames |
 | `CSRF_TRUSTED_ORIGINS` | Comma-separated origins with scheme (e.g. `https://lakshmi-broliers.onrender.com`) |
 | `DATABASE_URL` | Postgres URL in production |
-| `WHATSAPP_NUMBER` | Shop WhatsApp (digits, country code first) |
-| `GOOGLE_MAPS_API_KEY` | Server-side Google Maps Routes API key (restrict to Routes API; never expose in browser code) |
-| `DELIVERY_SHOP_ADDRESS` | Fixed shop origin used for driving-distance calculation |
+| `WHATSAPP_NUMBER` | Shop WhatsApp contact link only |
+
+| `DELIVERY_SERVICEABLE_CITIES` | Optional comma-separated approved village/city allowlist; names are case-insensitive |
 | `CLOUDINARY_*` / `CLOUDINARY_URL` | Product image uploads |
 | `MSG91_AUTH_KEY`, `MSG91_SMS_TEMPLATE_ID` | Transactional SMS order notifications |
-| `SECURE_SSL_REDIRECT` | HTTPS redirect when not DEBUG |
+| `SECURE_SSL_REDIRECT` | HTTPS redirect when not DEBUG |\n| `CONTENT_SECURITY_POLICY_REPORT_ONLY` | Optional report-only CSP override after browser asset review |
 
 ### Cloudinary
 
@@ -108,7 +111,8 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | `urls.py` | Root URLconf: healthz, admin, dashboard, about, products, orders, home. |
 | `wsgi.py` | WSGI application for Gunicorn. |
 | `asgi.py` | ASGI entry (unused by current Procfile). |
-| `views.py` | `/healthz/` and custom `csrf_failure` view. |\n| `security.py` | Production CSP report-only and browser security headers. |
+| `views.py` | `/healthz/` and custom `csrf_failure` view. |
+| `security.py` | Production CSP report-only and browser security headers. |
 | `context_processors.py` | Exposes shared shop settings to templates (e.g. contact number). |
 | `templates/` | All HTML templates (base, home, store, orders, accounts, admin, about). |
 | `templates/base/base.html` | Global chrome, cart drawer, CSRF sync, Tailwind config. |
@@ -125,7 +129,8 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | File | Purpose |
 |------|---------|
 | `views.py` | Home page; customer login/signup/logout/account/delete (CSRF-safe auth and rate limiting). |
-| `forms.py` | Signup, profile, address forms. |\n| `rate_limits.py` | Cache-backed customer login/signup attempt limits. |
+| `forms.py` | Signup, profile, address forms. |
+| `rate_limits.py` | Cache-backed customer login/signup attempt limits. |
 | `models.py` | `CustomerProfile`, `CustomerAddress`. |
 | `urls.py` | `/`, `/login/`, `/signup/`, `/account/`, etc. |
 | `admin.py` | Registers customer models in Django admin. |
@@ -177,7 +182,14 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 
 ---
 
-## Production hardening\n\n- Customer login is limited to 5 failed attempts per source IP per 15-minute cache window; signup is limited to 10. The current default Django local-memory cache is suitable for a single web instance. Before running multiple web instances, configure a shared cache backend so limits apply across instances.\n- Production responses add a CSP in report-only mode, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. Review browser console reports and third-party assets before changing CSP to enforcement mode.\n- HSTS is enabled for one year and includes subdomains when `DEBUG=False`; serve the site only over HTTPS.\n- The delivery allowlist is optional for backward compatibility. Configure the complete owner-approved list before public launch; do not copy the example list without verifying delivery coverage.\n\n## CSRF / auth notes
+## Production hardening
+
+- Customer login is limited to 5 failed attempts per source IP per 15-minute cache window; signup is limited to 10. The current default Django local-memory cache is suitable for a single web instance. Before running multiple web instances, configure a shared cache backend so limits apply across instances.
+- Production responses add a CSP in report-only mode, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. Review browser console reports and third-party assets before changing CSP to enforcement mode.
+- HSTS is enabled for one year and includes subdomains when `DEBUG=False`; serve the site only over HTTPS.
+- The delivery allowlist is optional for backward compatibility. Configure the complete owner-approved list before public launch; do not copy the example list without verifying delivery coverage.
+
+## Production hardening\n\n- Customer login is limited to 5 failed attempts per source IP per 15-minute cache window; signup is limited to 10. The default local-memory cache is suitable for a single web instance. Configure a shared cache before running multiple web instances.\n- Production responses add CSP in report-only mode, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. Review browser console reports and third-party assets before enforcing CSP.\n- HSTS is enabled for one year and includes subdomains when `DEBUG=False`; serve the site only over HTTPS.\n- Configure the complete owner-approved delivery allowlist before public launch.\n\n## CSRF / auth notes
 
 Customer `/signup/` and `/login/` (and admin login) use `@never_cache` + `@ensure_csrf_cookie` so browsers/proxies do not cache a stale CSRF form token. Production must set `CSRF_TRUSTED_ORIGINS` to the public HTTPS origin. `base.html` also re-syncs hidden CSRF fields from the `csrftoken` cookie on `pageshow`/`submit` (helps mobile back-forward cache).
 
