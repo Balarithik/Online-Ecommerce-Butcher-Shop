@@ -1,6 +1,9 @@
 from django.db import migrations, models
 from django.db.models import Q
-import re
+
+
+def _digits(value):
+    return "".join(character for character in str(value or "") if character.isdigit())
 
 
 def normalize_and_deduplicate_mobile_numbers(apps, schema_editor):
@@ -11,27 +14,28 @@ def normalize_and_deduplicate_mobile_numbers(apps, schema_editor):
     seen = set()
 
     for profile in Profile.objects.using(db).order_by("pk").iterator():
-        raw = profile.mobile or ""
-        digits = "".join(character for character in raw if character.isdigit())
+        digits = _digits(profile.mobile)
         if len(digits) == 12 and digits.startswith("91"):
             digits = digits[2:]
         if len(digits) != 10 or digits in seen:
             digits = ""
+
         if not digits:
             address = Address.objects.using(db).filter(
                 user_id=profile.user_id, is_default=True
             ).first()
-            order = None
-            if not address:
+            candidate = address.mobile if address else ""
+            if not candidate:
                 order = Order.objects.using(db).filter(
                     user_id=profile.user_id
                 ).order_by("-order_id").first()
-            candidate = (address.mobile if address else order.mobile if order else "") or ""
-        digits = "".join(character for character in raw if character.isdigit())
+                candidate = order.mobile if order else ""
+            candidate_digits = _digits(candidate)
             if len(candidate_digits) == 12 and candidate_digits.startswith("91"):
                 candidate_digits = candidate_digits[2:]
             if len(candidate_digits) == 10 and candidate_digits not in seen:
                 digits = candidate_digits
+
         if digits:
             seen.add(digits)
         if profile.mobile != digits:
@@ -45,7 +49,10 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(normalize_and_deduplicate_mobile_numbers, migrations.RunPython.noop),
+        migrations.RunPython(
+            normalize_and_deduplicate_mobile_numbers,
+            migrations.RunPython.noop,
+        ),
         migrations.AddConstraint(
             model_name="customerprofile",
             constraint=models.UniqueConstraint(
