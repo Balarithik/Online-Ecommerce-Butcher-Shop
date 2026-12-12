@@ -256,7 +256,7 @@
             class="absolute right-0 mt-1 w-48 bg-white rounded-xl shadow-xl border border-outline-variant/60 py-2 hidden group-hover:block hover:block z-50 animate-fadeIn">
             <div class="px-4 py-2 border-b border-outline-variant/40">
               <p class="text-xs text-on-surface-variant">Signed in as</p>
-              <p class="text-xs font-bold text-on-surface truncate">{{ request.user.username }}</p>
+              <p class="text-xs font-bold text-on-surface truncate">{{ request.user.get_full_name|default:request.user.customer_profile.mobile }}</p>
             </div>
             <a href="{% url 'my_orders' %}"
               class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-on-surface hover:bg-surface-container-low transition-colors">
