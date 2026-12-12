@@ -19,7 +19,7 @@ class PhoneNumberBackend(BaseBackend):
     """Authenticate customer accounts by their unique Indian mobile number."""
 
     def authenticate(self, request, username=None, password=None, phone_number=None, **kwargs):
-        raw_phone = phone_number if phone_number is not None else username
+        raw_phone = phone_number
         mobile = normalize_indian_mobile(raw_phone)
         if not mobile or not password:
             return None
