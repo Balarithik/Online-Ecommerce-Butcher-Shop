@@ -246,6 +246,13 @@ class CustomerAuthenticationTests(TestCase):
         self.assertContains(login, 'name="mobile"')
         self.assertNotContains(login, 'name="username"')
         self.assertNotContains(login, "registered username")
+        customer = User.objects.create_user("account-template-user", password="A-strong-password123")
+        customer.customer_profile.mobile = "9876543212"
+        customer.customer_profile.save(update_fields=["mobile"])
+        self.client.force_login(customer)
+        account = self.client.get(reverse("customer_account"))
+        self.assertContains(account, 'name="mobile"')
+        self.assertNotContains(account, 'name="username"')
 
     def test_customer_signup_rejects_duplicate_mobile_number(self):
         existing = User.objects.create_user("legacy-existing", password="A-strong-password123")
