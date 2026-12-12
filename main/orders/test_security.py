@@ -201,7 +201,9 @@ class CustomerOrderSecurityTests(TestCase):
         self.assertEqual(item.quantity, Decimal("1.000"))
 
     def test_customer_order_count_increments_once_when_order_is_placed(self):
-        profile = CustomerProfile.objects.create(user=self.customer, number_of_orders=0)
+        profile = self.customer.customer_profile
+        profile.number_of_orders = 0
+        profile.save(update_fields=['number_of_orders'])
         self.client.force_login(self.customer)
         payload = {
             "name": "Alice", "mobile": "9876543210",
