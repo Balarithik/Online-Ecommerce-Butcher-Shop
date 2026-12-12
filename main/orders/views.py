@@ -218,7 +218,8 @@ def cart_view(request):
     return render(request, 'orders/cart.html', {
         'cart': cart,
         'cart_items': cart_items,
-        'products': products
+        'products': products,
+        'delivery_area_suggestions_url': reverse('delivery_area_suggestions_api'),
     })
 
 
@@ -269,8 +270,8 @@ def delivery_quote_api(request):
     charge = quote["delivery_charge"]
     total = (subtotal + charge).quantize(Decimal("0.01"))
     return JsonResponse({
-        "distance_km": str(quote["distance_km"]),
-        "village": quote["village"],
+        "distance_km": str(quote["distance_km"]) if quote.get("distance_km") is not None else None,
+        "village": quote.get("village", village_city),
         "delivery_charge": str(charge),
         "subtotal": str(subtotal),
         "total": str(total),
