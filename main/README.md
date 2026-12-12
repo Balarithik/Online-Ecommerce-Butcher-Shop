@@ -32,7 +32,8 @@ Copy repo-root `.env.example` to `main/.env` (never commit `.env`).
 | `DELIVERY_SERVICEABLE_CITIES` | Optional comma-separated approved village/city allowlist; names are case-insensitive |
 | `CLOUDINARY_*` / `CLOUDINARY_URL` | Product image uploads |
 | `MSG91_AUTH_KEY`, `MSG91_SMS_TEMPLATE_ID` | Transactional SMS order notifications |
-| `SECURE_SSL_REDIRECT` | HTTPS redirect when not DEBUG |\n| `CONTENT_SECURITY_POLICY_REPORT_ONLY` | Optional report-only CSP override after browser asset review |
+| `SECURE_SSL_REDIRECT` | HTTPS redirect when not DEBUG |
+| `CONTENT_SECURITY_POLICY_REPORT_ONLY` | Optional report-only CSP override after browser asset review |
 
 ### Cloudinary
 
@@ -56,10 +57,10 @@ Admin create/edit uploads go through a signed Django endpoint (`upload_product_i
 
 The current V1 checkout does not call Google Maps, OpenStreetMap, geocoding, or routing APIs. Delivery fees are based only on the entered village/city:
 - Uchipuli: ₹10
-- Other entered villages/cities: ₹20
+- Other approved villages/cities: ₹20
 - First successful order per customer: free delivery
 
-The first-order benefit is enforced again on the server when the order is created. The city fee is a flat estimate, not a distance calculation. V1 currently does not validate a delivery-area allowlist; confirm serviceability manually before accepting orders outside the nearby Uchipuli area.
+The first-order benefit is enforced again on the server when the order is created. The city fee is a flat estimate, not a distance calculation. Set `DELIVERY_SERVICEABLE_CITIES` to a comma-separated list of places the shop has confirmed it can serve. When this variable is empty, legacy V1 behavior remains and any entered city receives the ₹20 other-city quote.
 
 ### Order notifications
 
