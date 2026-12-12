@@ -28,7 +28,6 @@ Copy repo-root `.env.example` to `main/.env` (never commit `.env`).
 | `CSRF_TRUSTED_ORIGINS` | Comma-separated origins with scheme (e.g. `https://lakshmi-broliers.onrender.com`) |
 | `DATABASE_URL` | Postgres URL in production |
 | `WHATSAPP_NUMBER` | Shop WhatsApp contact link only |
-
 | `DELIVERY_SERVICEABLE_CITIES` | Optional comma-separated approved village/city allowlist; names are case-insensitive |
 | `CLOUDINARY_*` / `CLOUDINARY_URL` | Product image uploads |
 | `MSG91_AUTH_KEY`, `MSG91_SMS_TEMPLATE_ID` | Transactional SMS order notifications |
