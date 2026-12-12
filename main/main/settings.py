@@ -177,6 +177,24 @@ else:
         }
     }
 
+# Use a database-backed cache in production so throttling is shared across
+# Gunicorn workers and app instances connected to the same database.
+if DEBUG:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "aramcuts-local",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+            "TIMEOUT": 900,
+        }
+    }
+
 
 
 
