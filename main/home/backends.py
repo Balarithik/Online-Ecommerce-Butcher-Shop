@@ -7,7 +7,7 @@ from .models import CustomerProfile
 
 
 def normalize_indian_mobile(value):
-    digits = re.sub(r"\\D", "", str(value or ""))
+    digits = re.sub(r"\D, "", str(value or ""))
     if len(digits) == 12 and digits.startswith("91"):
         digits = digits[2:]
     if len(digits) != 10:
