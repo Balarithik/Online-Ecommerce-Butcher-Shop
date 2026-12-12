@@ -665,7 +665,9 @@
   function renderDeliveryQuote(data) {
     latestDeliveryQuote = data;
     document.getElementById('summary_total').classList.remove('delivery-calculating');
-    document.getElementById('delivery_distance_display').textContent = document.getElementById('hidden_village_city').value || 'Not entered';
+    const selectedVillage = data.village || document.getElementById('hidden_village_city').value || 'Not entered';
+    const distanceLabel = data.distance_km !== null && data.distance_km !== undefined ? ` · ~${data.distance_km} km` : '';
+    document.getElementById('delivery_distance_display').textContent = selectedVillage + distanceLabel;
     document.getElementById('delivery_quote_message').textContent = data.message;
     if (data.status === 'manual_review' || data.delivery_charge === null) {
       document.getElementById('delivery_charge_display').textContent = 'To be confirmed';
