@@ -1,45 +1,44 @@
-"""City-based delivery pricing with an optional owner-managed service area allowlist."""
+"""Village-based delivery pricing; no maps, geocoding, or routing APIs."""
 from decimal import Decimal
 
-from django.conf import settings
+from .delivery_areas import (
+    SHOP_CENTRE,
+    delivery_charge_for_distance,
+    find_delivery_area,
+    normalize_area_name,
+)
 
-SHOP_CITY = "uchipuli"
-SAME_CITY_CHARGE = Decimal("10.00")
-OTHER_CITY_CHARGE = Decimal("20.00")
-
-
-def normalize_city(value):
-    return " ".join(str(value or "").strip().casefold().split())
+SHOP_CITY = normalize_area_name(SHOP_CENTRE)
 
 
 def validate_serviceable_city(village_city):
-    """Reject cities outside the configured allowlist when one is configured."""
-    city = normalize_city(village_city)
-    if not city:
-        raise ValueError("Enter your village or city.")
-
-    allowed_cities = {
-        normalize_city(value)
-        for value in getattr(settings, "DELIVERY_SERVICEABLE_CITIES", ())
-        if normalize_city(value)
-    }
-    if allowed_cities and city not in allowed_cities:
+    """Return the canonical village name or reject unknown/out-of-zone locations."""
+    area = find_delivery_area(village_city)
+    if not area:
+        entered = str(village_city or "").strip()
+        if not entered:
+            raise ValueError("Enter your village or city.")
         raise ValueError(
-            f"Sorry, delivery is not currently available in {str(village_city).strip()}. "
-            "Please contact Lakshmi Broliers to confirm service availability."
+            f"Delivery is not listed for {entered}. Choose a village from the suggestions "
+            "or contact Lakshmi Broilers to confirm service."
         )
-    return city
+    return area["name"]
 
 
 def calculate_delivery_quote(village_city, order_subtotal=None):
-    """Charge ₹10 for Uchipuli and ₹20 for other serviceable cities."""
-    city = validate_serviceable_city(village_city)
-    same_city = city == SHOP_CITY
-    charge = SAME_CITY_CHARGE if same_city else OTHER_CITY_CHARGE
+    """Calculate a fixed distance-slab fee for a curated Uchipuli-area village."""
+    canonical_name = validate_serviceable_city(village_city)
+    area = find_delivery_area(canonical_name)
+    distance = area["distance_km"]
+    charge = delivery_charge_for_distance(distance)
     return {
-        "distance_km": None,
+        "distance_km": distance,
         "delivery_charge": charge,
         "status": "quoted",
         "review_note": "",
-        "message": "Same-city delivery charge applied." if same_city else "Other-city delivery charge applied.",
+        "village": canonical_name,
+        "message": (
+            f"Approx. {distance.normalize()} km from {SHOP_CENTRE}; "
+            f"delivery charge ₹{charge:.0f}."
+        ),
     }
