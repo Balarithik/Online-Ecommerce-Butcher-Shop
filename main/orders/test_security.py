@@ -177,7 +177,9 @@ class CustomerOrderSecurityTests(TestCase):
         self.assertIsNone(order.longitude)
 
     def test_confirmation_refresh_does_not_inflate_customer_order_count(self):
-        profile = CustomerProfile.objects.create(user=self.other, number_of_orders=1)
+        profile = self.other.customer_profile
+        profile.number_of_orders = 1
+        profile.save(update_fields=['number_of_orders'])
         self.client.force_login(self.other)
         url = reverse("order_confirmation", args=[self.order.pk])
         self.client.get(url)
