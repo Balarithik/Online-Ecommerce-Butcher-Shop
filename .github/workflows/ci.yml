@@ -54,6 +54,15 @@ jobs:
       - name: Check Django configuration
         run: uv run --no-sync python manage.py check
 
+      - name: Verify production database cache backend
+        env:
+          DEBUG: "False"
+          SECRET_KEY: ci-production-cache-check
+          SECURE_SSL_REDIRECT: "False"
+        run: |
+          uv run --no-sync python manage.py createcachetable django_cache
+          uv run --no-sync python manage.py shell -c "from django.core.cache import cache; cache.set('production-cache-smoke', 'ok', 30); assert cache.get('production-cache-smoke') == 'ok'"
+
       - name: Check migration state is committed
         run: uv run --no-sync python manage.py makemigrations --check --dry-run
 
