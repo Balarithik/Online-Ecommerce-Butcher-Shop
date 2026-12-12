@@ -4,7 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import urlencode
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponseBadRequest, JsonResponse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.contrib import messages
 from django.urls import reverse
@@ -18,6 +18,7 @@ from store.models import Products, get_common_price
 from .models import Order, Cart, CartItem, OrderItem
 from .notifications import enqueue_order_event
 from .delivery import calculate_delivery_quote
+from .delivery_areas import search_delivery_areas, delivery_charge_for_distance
 
 
 def get_or_create_cart(request, merge_session_key=None):
@@ -268,7 +269,8 @@ def delivery_quote_api(request):
     charge = quote["delivery_charge"]
     total = (subtotal + charge).quantize(Decimal("0.01"))
     return JsonResponse({
-        "distance_km": None,
+        "distance_km": str(quote["distance_km"]),
+        "village": quote["village"],
         "delivery_charge": str(charge),
         "subtotal": str(subtotal),
         "total": str(total),
@@ -276,6 +278,24 @@ def delivery_quote_api(request):
         "review_note": "",
         "message": quote["message"],
     })
+
+
+
+@require_GET
+@never_cache
+def delivery_area_suggestions_api(request):
+    """Return matching serviceable villages for checkout autocomplete."""
+    query = request.GET.get("q", "")
+    results = []
+    for area in search_delivery_areas(query, limit=12):
+        charge = delivery_charge_for_distance(area["distance_km"])
+        results.append({
+            "name": area["name"],
+            "distance_km": str(area["distance_km"].normalize()),
+            "delivery_charge": str(charge),
+            "label": f'~{area["distance_km"].normalize()} km · ₹{charge:.0f}',
+        })
+    return JsonResponse({"results": results})
 
 
 def Checkout(request, product_id=None, qty='1'):
@@ -340,6 +360,7 @@ def Checkout(request, product_id=None, qty='1'):
         'cart': cart,
         'order_token': uuid.uuid4(),
         'delivery_quote_url': reverse('delivery_quote_api'),
+                'delivery_area_suggestions_url': reverse('delivery_area_suggestions_api'),
     })
 
 
@@ -399,6 +420,7 @@ def Orders(request, product_id):
                 'selected_address': selected_address,
                 'order_token': request.POST.get('order_token', uuid.uuid4()),
                 'delivery_quote_url': reverse('delivery_quote_api'),
+                'delivery_area_suggestions_url': reverse('delivery_area_suggestions_api'),
             }, status=400)
 
         raw_token = request.POST.get('order_token', '')
@@ -521,6 +543,7 @@ def Orders(request, product_id):
         'selected_address': selected_address,
         'order_token': request.POST.get('order_token', uuid.uuid4()),
         'delivery_quote_url': reverse('delivery_quote_api'),
+                'delivery_area_suggestions_url': reverse('delivery_area_suggestions_api'),
     }, status=400)
 
 
