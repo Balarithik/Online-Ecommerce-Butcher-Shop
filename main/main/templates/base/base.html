@@ -161,12 +161,86 @@
       }
     }
   </script>
+  <style>
+    /* AramCuts global loading feedback */
+    #aram-loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(255, 250, 247, 0.97);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+    html.js-loading #aram-loading-screen {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .aram-loader-mark {
+      width: 76px;
+      height: 76px;
+      object-fit: contain;
+      animation: aram-loader-pulse 1.15s ease-in-out infinite;
+    }
+    .aram-loader-ring {
+      width: 34px;
+      height: 34px;
+      border: 3px solid rgba(97, 0, 0, 0.15);
+      border-top-color: #610000;
+      border-radius: 9999px;
+      animation: aram-loader-spin 0.75s linear infinite;
+    }
+    #aram-request-progress {
+      position: fixed;
+      inset: 0 auto auto 0;
+      z-index: 10001;
+      width: 100%;
+      height: 3px;
+      opacity: 0;
+      pointer-events: none;
+      background: linear-gradient(90deg, #610000 0%, #b45309 55%, #610000 100%);
+      background-size: 200% 100%;
+      transition: opacity 160ms ease;
+    }
+    #aram-request-progress.is-active {
+      opacity: 1;
+      animation: aram-progress-flow 1.1s linear infinite;
+    }
+    @keyframes aram-loader-spin { to { transform: rotate(360deg); } }
+    @keyframes aram-loader-pulse { 50% { transform: scale(0.94); opacity: 0.78; } }
+    @keyframes aram-progress-flow { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .aram-loader-mark, .aram-loader-ring, #aram-request-progress.is-active {
+        animation: none !important;
+      }
+      #aram-loading-screen, #aram-request-progress { transition: none; }
+    }
+  </style>
+  <script>
+    // Enable the initial branded loader only when JavaScript is available.
+    document.documentElement.classList.add('js-loading');
+    window.__aramPageStartedAt = Date.now();
+  </script>
 </head>
 
 <body
   class="bg-background text-on-surface flex flex-col min-h-screen selection:bg-primary-container selection:text-white">
 
-
+  <div id="aram-loading-screen" role="status" aria-live="polite" aria-label="Loading Lakshmi Broliers">
+    <div class="flex flex-col items-center text-center">
+      <img src="{% static 'icons/lakshmi-mark.svg' %}" alt="" class="aram-loader-mark mb-5">
+      <p class="text-xl font-extrabold tracking-tight text-primary">Lakshmi Broliers</p>
+      <p id="aram-loading-message" class="mt-1 text-sm text-on-surface-variant">Preparing your fresh experience…</p>
+      <div class="aram-loader-ring mt-6" aria-hidden="true"></div>
+      <p class="mt-4 text-[11px] text-on-surface-variant/75">Fresh • Tender • Healthy</p>
+    </div>
+  </div>
+  <div id="aram-request-progress" aria-hidden="true"></div>
 
   <!-- Main Header / Navigation -->
   <header
@@ -820,6 +894,97 @@
     });
     document.addEventListener('submit', syncCsrfFormTokens, true);
     document.addEventListener('DOMContentLoaded', syncCsrfFormTokens);
+  </script>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const progress = document.getElementById('aram-request-progress');
+      const loadingMessage = document.getElementById('aram-loading-message');
+      let pendingRequests = 0;
+      let requestDelayTimer = null;
+      let navigationTimer = null;
+
+      function hidePageLoader() {
+        root.classList.remove('js-loading');
+      }
+
+      function showPageLoader(message) {
+        if (loadingMessage && message) loadingMessage.textContent = message;
+        root.classList.add('js-loading');
+      }
+
+      // Keep the first visit covered until the page and its dependent assets load.
+      const minimumDisplay = Math.max(0, 420 - (Date.now() - (window.__aramPageStartedAt || Date.now())));
+      window.addEventListener('load', () => window.setTimeout(hidePageLoader, minimumDisplay), { once: true });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) hidePageLoader();
+      });
+
+      // Show a thin branded progress indicator only when an async request takes
+      // longer than 250 ms; fast requests remain visually quiet.
+      function beginRequest() {
+        pendingRequests += 1;
+        if (pendingRequests === 1) {
+          requestDelayTimer = window.setTimeout(() => {
+            if (pendingRequests > 0) progress?.classList.add('is-active');
+          }, 250);
+        }
+      }
+      function endRequest() {
+        pendingRequests = Math.max(0, pendingRequests - 1);
+        if (pendingRequests === 0) {
+          window.clearTimeout(requestDelayTimer);
+          progress?.classList.remove('is-active');
+        }
+      }
+
+      if (window.fetch) {
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = (...args) => {
+          beginRequest();
+          try {
+            return nativeFetch(...args).finally(endRequest);
+          } catch (error) {
+            endRequest();
+            throw error;
+          }
+        };
+      }
+
+      // Cover same-tab internal page transitions without interfering with
+      // anchors, downloads, modified clicks, or external navigation.
+      document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+            link.target === '_blank' || link.hasAttribute('download')) return;
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin !== window.location.origin ||
+            destination.pathname === window.location.pathname &&
+            destination.search === window.location.search) return;
+        window.clearTimeout(navigationTimer);
+        navigationTimer = window.setTimeout(() => {
+          showPageLoader('Taking you to the next page…');
+        }, 90);
+      });
+
+      // Native form submissions get a branded wait screen after validation.
+      document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented ||
+            form.target === '_blank' || form.hasAttribute('data-no-page-loader')) return;
+        window.setTimeout(() => {
+          if (!event.defaultPrevented) showPageLoader('Submitting securely…');
+        }, 0);
+      });
+
+      // If the browser restores a page from its back/forward cache, never leave
+      // the loading overlay visible.
+      window.addEventListener('pageshow', () => {
+        window.clearTimeout(navigationTimer);
+      });
+    })();
   </script>
 </body>
 
