@@ -49,25 +49,18 @@ CLOUDINARY_API_SECRET=...
 
 Admin create/edit uploads go through a signed Django endpoint (`upload_product_image`). JPG/PNG/WebP up to 5 MB; public IDs stored under `products_images/`.
 
-### Distance-based delivery pricing
+### City-based delivery pricing
 
-Checkout uses the Google Maps Routes API (Compute Routes Essentials) to calculate driving distance from the configured shop address to the customer's delivery address. Only `routes.distanceMeters` is requested, and successful route distances are cached for 24 hours. The API key stays on the Django server; do not put it in templates or JavaScript.
+The current V1 checkout does not call Google Maps, OpenStreetMap, geocoding, or routing APIs. Delivery fees are based only on the entered village/city:
+- Uchipuli: ₹10
+- Other entered villages/cities: ₹20
+- First successful order per customer: free delivery
 
-Configure `GOOGLE_MAPS_API_KEY` and `DELIVERY_SHOP_ADDRESS` in Render/Docker environment variables. Enable **Routes API** and billing in the same Google Cloud project, and restrict the key to the Routes API. No browser Maps JavaScript key or separate Geocoding API is needed for this flow because Routes API accepts address waypoints.
-
-Default delivery slabs are seeded by migration:
-- 0–2 km: ₹20
-- above 2–5 km: ₹30
-- above 5–8 km: ₹45
-- above 8–12 km: ₹60
-
-The 12–20 km range has no approved rate yet and is sent for manual fee confirmation. Distances above the configured 20 km limit are flagged for manual service-area review. Staff can add/edit slabs and configure free-delivery eligibility in Django Admin → Delivery pricing settings. The customer-facing quote is advisory; order placement recalculates the distance and fee on the server so browser-submitted amounts are never trusted.
-
-Google Maps India pricing lists 70,000 free monthly Compute Routes Essentials events, then $1.50 per 1,000 events for eligible India-based billing accounts. Confirm current eligibility and billing in the [official India pricing sheet](https://developers.google.com/maps/billing-and-pricing/pricing-india).
+The first-order benefit is enforced again on the server when the order is created. The city fee is a flat estimate, not a distance calculation. V1 currently does not validate a delivery-area allowlist; confirm serviceability manually before accepting orders outside the nearby Uchipuli area.
 
 ### Order notifications
 
-The application sends transactional order and delivery-status updates through MSG91 SMS only. Email and WhatsApp notification delivery have been removed. The database-backed SMS worker retries temporary provider failures; configure `MSG91_AUTH_KEY` and `MSG91_SMS_TEMPLATE_ID` to enable delivery.
+The application queues transactional order and delivery-status updates through MSG91 SMS only. Email and WhatsApp notification delivery are not used. Configure `MSG91_AUTH_KEY`, `MSG91_SMS_TEMPLATE_ID`, and a running worker to enable delivery.
 
 
 ## Commands
@@ -203,14 +196,12 @@ Set these values in the root `.env` file (copy `.env.example`). Docker Compose p
 
 For MSG91, create an SMS Flow template with three variables in this order: `VAR1` = order ID, `VAR2` = current status, `VAR3` = order total. Map it to your approved DLT template and sender ID in India. Never commit API keys or tokens.
 
-### Docker notification worker
+### SMS worker deployment
 
-No separate Render Background Worker or second container is required. The Docker image starts:
-1. Django migrations, superuser bootstrap and static collection through the existing entrypoint.
-2. The notification consumer: `python manage.py process_notifications --loop`.
-3. Gunicorn serving the Django application.
+- **Docker deployment:** `main/Dockerfile` uses `container_supervisor.py` to run the SMS notification worker and Gunicorn together. Both processes share the same environment and database. If either exits, the container exits so the platform can restart it.
+- **Native Render / Procfile deployment:** `main/Procfile` starts Gunicorn only. To actually send queued SMS, create a separate Render Background Worker with root directory `main`, the same build/dependencies and `DATABASE_URL`, plus `MSG91_AUTH_KEY`, `MSG91_SMS_TEMPLATE_ID`, `ORDER_NOTIFICATION_COUNTRY_CODE=91`, and `SKIP_DJANGO_STARTUP_TASKS=1`. Use start command: `python manage.py process_notifications --loop --interval 15 --limit 50`. Do not assume queued SMS are delivered if only the Procfile web service is running.
 
-The supervisor manages both long-running processes in the same container. If either exits unexpectedly, the container exits non-zero so Docker's `restart: unless-stopped` policy can restart it. SIGTERM/SIGINT trigger graceful shutdown. Both processes use the same environment and database connection.
+The worker retries transient SMS failures with increasing delays, up to six attempts. Check Django Admin → Notification Deliveries after a real test order.
 
 For Docker Compose, copy the root `.env.example` to `.env`, configure provider credentials, then rebuild and recreate the app:
 
