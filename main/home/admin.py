@@ -3,8 +3,9 @@ from .models import CustomerProfile, CustomerAddress, CustomerFeedback
 
 @admin.register(CustomerProfile)
 class CustomerProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'mobile')
-    search_fields = ('user__username', 'mobile')
+    list_display = ('customer_id', 'user', 'mobile')
+    search_fields = ('customer_id', 'user__username', 'mobile')
+    readonly_fields = ('customer_id',)
 
 @admin.register(CustomerAddress)
 class CustomerAddressAdmin(admin.ModelAdmin):
