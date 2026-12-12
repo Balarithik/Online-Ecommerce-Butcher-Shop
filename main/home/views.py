@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
@@ -62,23 +62,30 @@ def customer_signup(request):
     if request.method == 'POST' and form.is_valid():
         guest_session_key = request.session.session_key
         User = get_user_model()
-        user = User.objects.create_user(
-            username=f"customer_{uuid.uuid4().hex}",
-            first_name=form.cleaned_data["first_name"].strip(),
-            email=form.cleaned_data["email"].strip(),
-            password=form.cleaned_data["password1"],
-        )
-        profile, _ = CustomerProfile.objects.get_or_create(user=user)
-        profile.mobile = form.cleaned_data["mobile"]
-        profile.save(update_fields=["mobile"])
-        user = authenticate(request, phone_number=profile.mobile, password=form.cleaned_data["password1"])
-        login(request, user)
-        from orders.views import get_or_create_cart
-        get_or_create_cart(request, merge_session_key=guest_session_key)
-        messages.success(request, 'Your account has been created.')
-        if next_url and url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
-            return redirect(next_url)
-        return redirect('home')
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=f"customer_{uuid.uuid4().hex}",
+                    first_name=form.cleaned_data["first_name"].strip(),
+                    email=form.cleaned_data["email"].strip(),
+                    password=form.cleaned_data["password1"],
+                )
+                profile, _ = CustomerProfile.objects.get_or_create(user=user)
+                profile.mobile = form.cleaned_data["mobile"]
+                profile.save(update_fields=["mobile"])
+        except IntegrityError:
+            form.add_error("mobile", "An account already exists with this mobile number. Please sign in.")
+        else:
+            user = authenticate(request, phone_number=profile.mobile, password=form.cleaned_data["password1"])
+            if user is None:
+                raise RuntimeError("New customer could not be authenticated after registration.")
+            login(request, user)
+            from orders.views import get_or_create_cart
+            get_or_create_cart(request, merge_session_key=guest_session_key)
+            messages.success(request, 'Your account has been created.')
+            if next_url and url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
+                return redirect(next_url)
+            return redirect('home')
     response = render(request, 'accounts/signup.html', {
         'form': form,
         'next': next_url
