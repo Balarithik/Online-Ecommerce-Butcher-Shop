@@ -83,7 +83,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'aboutus',
     'orders',
-    'home',
+    'home.apps.HomeConfig',
     'admin_dashboard',
     'store',
     'cloudinary',
