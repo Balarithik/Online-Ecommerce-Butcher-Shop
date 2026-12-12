@@ -52,14 +52,20 @@ CLOUDINARY_API_SECRET=...
 
 Admin create/edit uploads go through a signed Django endpoint (`upload_product_image`). JPG/PNG/WebP up to 5 MB; public IDs stored under `products_images/`.
 
-### City-based delivery pricing
+### Village-based distance pricing
 
-The current V1 checkout does not call Google Maps, OpenStreetMap, geocoding, or routing APIs. Delivery fees are based only on the entered village/city:
-- Uchipuli: ₹10
-- Other approved villages/cities: ₹20
-- First successful order per customer: free delivery
+The current V1 checkout does not call Google Maps, OpenStreetMap, geocoding, or routing APIs. Village autocomplete is backed by a curated local catalog in `orders/delivery_areas.py`. Each listed village has an approximate distance from the shared Uchipuli map-pin centre; the quote and final order are validated server-side.
 
-The first-order benefit is enforced again on the server when the order is created. The city fee is a flat estimate, not a distance calculation. Set `DELIVERY_SERVICEABLE_CITIES` to a comma-separated list of places the shop has confirmed it can serve. When this variable is empty, legacy V1 behavior remains and any entered city receives the ₹20 other-city quote.
+| Approximate distance | Delivery fee |
+|---|---:|
+| 0–3 km | ₹10 |
+| Above 3–7 km | ₹20 |
+| Above 7–12 km | ₹30 |
+| Above 12–16 km | ₹40 |
+| Above 16–20 km | ₹50 |
+| Beyond 20 km / not listed | Not serviceable |
+
+The first successful order per customer remains free, enforced again on the server when the order is created. Catalog distances are approximate locality estimates, not live road-route measurements. Confirm the outermost villages and rider travel costs with the shop before expanding coverage. Unlisted places are rejected rather than silently receiving a fee.
 
 ### Order notifications
 
@@ -153,10 +159,11 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | File | Purpose |
 |------|---------|
 | `models.py` | `Order`, `OrderItem`, `Cart`, `CartItem`, delivery pricing settings and distance slabs. |
-| `views.py` | Cart APIs, checkout, Google Maps delivery quote endpoint, place order, my orders, confirmation. |
+| `views.py` | Cart APIs, village autocomplete and delivery quote endpoints, checkout, place order, my orders, confirmation. |
 | `forms.py` | `OrderForm` with server-side address/payment/cut/slot validation. |
 | `notifications.py` | MSG91 transactional SMS delivery and retry helpers. |
-| `delivery.py` | Cached Google Routes API distance calculation and server-side delivery fee rules. |
+| `delivery.py` | Server-side village validation and distance-slab delivery fee rules. |
+| `delivery_areas.py` | Curated Uchipuli-area village catalog, autocomplete matching, approximate distances and fee slabs. |
 | `urls.py` | Under `/orders/` and checkout paths used by store. |
 | `admin.py` | Order admin. |
 | `tests.py` | Cart, checkout, idempotency, auth gating tests. |

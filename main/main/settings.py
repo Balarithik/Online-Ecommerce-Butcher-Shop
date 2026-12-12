@@ -71,15 +71,6 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # JS cart/auth forms read csrftoken for X-CSRFToken headers
 
-# Optional explicit delivery allowlist. Empty preserves current V1 coverage until
-# the owner confirms the exact villages/cities served by the shop.
-DELIVERY_SERVICEABLE_CITIES = tuple(
-    " ".join(city.casefold().split())
-    for city in os.environ.get("DELIVERY_SERVICEABLE_CITIES", "").split(",")
-    if city.strip()
-)
-
-
 # Application definition
 
 INSTALLED_APPS = [

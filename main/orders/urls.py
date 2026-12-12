@@ -11,6 +11,7 @@ urlpatterns = [
     path('cart/remove/', views.cart_remove_api, name='cart_remove_api'),
     path('cart/clear/', views.cart_clear_api, name='cart_clear_api'),
     path('delivery-quote/', views.delivery_quote_api, name='delivery_quote_api'),
+    path('delivery-areas/', views.delivery_area_suggestions_api, name='delivery_area_suggestions_api'),
     path('checkout/', views.Checkout, name='checkout_general'),
     path('checkout/<int:product_id>/<str:qty>/', views.Checkout, name='Checkout_direct'),
     path('Orders/<int:product_id>/', views.Orders, name='Orders'),

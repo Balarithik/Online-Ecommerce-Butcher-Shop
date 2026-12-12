@@ -43,6 +43,7 @@
     <input type="hidden" name="saved_address_id" id="saved_address_id" value="{{ selected_address.pk|default:'' }}">
     {% endif %}
     <input type="hidden" id="selected_slot_input" name="delivery_slot" value="Express Delivery (45-60 Mins)">
+    <datalist id="delivery-area-options"></datalist>
 
     <!-- Left Column: Form Details (7 cols) -->
     <div class="lg:col-span-7 min-w-0 space-y-6">
@@ -166,7 +167,7 @@
           </div>
           <label class="block text-xs font-semibold text-on-surface-variant">Or enter a different delivery address</label>
           <textarea id="manual_address_override" rows="3" placeholder="Door number, street, area, landmark, PIN code" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20" oninput="useManualAddressOverride()"></textarea>
-          <input id="manual_address_city" type="text" placeholder="Village / City" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm" oninput="useManualAddressOverride()">
+          <input id="manual_address_city" type="text" list="delivery-area-options" autocomplete="off" placeholder="Start typing your village / city" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm" oninput="useManualAddressOverride()">
           <p class="text-xs text-on-surface-variant">Leave blank to use your selected saved address.</p>
           <a href="{% url 'customer_account' %}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
             <span class="material-symbols-outlined text-sm">edit_location_alt</span> Add or manage addresses
@@ -250,7 +251,8 @@
 
           <div>
             <label for="addr_city" class="block text-xs font-semibold text-on-surface uppercase tracking-wider mb-1">Village / City *</label>
-            <input type="text" id="addr_city" value="{{ form.village_city.value|default:'Uchipuli' }}" placeholder="e.g. Uchipuli" required class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright text-xs" oninput="syncFullAddress()">
+            <input type="text" id="addr_city" list="delivery-area-options" autocomplete="off" value="{{ form.village_city.value|default:'Uchipuli' }}" placeholder="Start typing your village / city" required class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright text-xs" oninput="syncFullAddress()">
+            <p class="text-[11px] text-on-surface-variant mt-1">Suggestions show approximate distance and delivery fee from Uchipuli. Select a listed village.</p>
             {% if form.village_city.errors %}<p class="text-red-600 text-xs mt-1">{{ form.village_city.errors.0 }}</p>{% endif %}
           </div>
           <!-- Quick Preview of formatted address -->
@@ -483,6 +485,45 @@
   let quoteTimer = null;
   let quoteRequestId = 0;
   let quoteReady = false;
+  const deliveryAreaSuggestionsUrl = "{{ delivery_area_suggestions_url }}";
+
+  function setupVillageAutocomplete() {
+    const datalist = document.getElementById('delivery-area-options');
+    if (!datalist) return;
+    let suggestionTimer;
+    const inputs = [
+      document.getElementById('addr_city'),
+      document.getElementById('manual_address_city')
+    ].filter(Boolean);
+    inputs.forEach(input => {
+      input.setAttribute('list', 'delivery-area-options');
+      input.setAttribute('autocomplete', 'off');
+      input.addEventListener('input', () => {
+        clearTimeout(suggestionTimer);
+        const query = input.value.trim();
+        suggestionTimer = setTimeout(async () => {
+          try {
+            const response = await fetch(`${deliveryAreaSuggestionsUrl}?q=${encodeURIComponent(query)}`, {
+              credentials: 'same-origin',
+              headers: {'Accept': 'application/json'}
+            });
+            if (!response.ok) return;
+            const payload = await response.json();
+            datalist.replaceChildren();
+            (payload.results || []).forEach(area => {
+              const option = document.createElement('option');
+              option.value = area.name;
+              option.label = area.label;
+              datalist.appendChild(option);
+            });
+          } catch (error) {
+            // Native input remains usable if suggestions are temporarily unavailable.
+          }
+        }, 140);
+      });
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+  }
 
   function setSummaryStatus(message, isCalculating = false) {
     const totalElement = document.getElementById('summary_total');
@@ -624,7 +665,9 @@
   function renderDeliveryQuote(data) {
     latestDeliveryQuote = data;
     document.getElementById('summary_total').classList.remove('delivery-calculating');
-    document.getElementById('delivery_distance_display').textContent = document.getElementById('hidden_village_city').value || 'Not entered';
+    const selectedVillage = data.village || document.getElementById('hidden_village_city').value || 'Not entered';
+    const distanceLabel = data.distance_km !== null && data.distance_km !== undefined ? ` · ~${data.distance_km} km` : '';
+    document.getElementById('delivery_distance_display').textContent = selectedVillage + distanceLabel;
     document.getElementById('delivery_quote_message').textContent = data.message;
     if (data.status === 'manual_review' || data.delivery_charge === null) {
       document.getElementById('delivery_charge_display').textContent = 'To be confirmed';
@@ -692,6 +735,7 @@
 
   // Preload the selected saved address or a previous manually entered address.
   document.addEventListener('DOMContentLoaded', () => {
+    setupVillageAutocomplete();
     updatePricing();
     if (document.getElementById('saved-address-select')) {
       syncSavedAddress();

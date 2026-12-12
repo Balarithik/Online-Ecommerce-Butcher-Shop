@@ -40,9 +40,10 @@
 
         <div class="mb-4">
           <label for="cart-delivery-city" class="block text-xs font-semibold text-on-surface mb-1.5">Village / City for delivery</label>
-          <input id="cart-delivery-city" type="text" autocomplete="address-level2" placeholder="Enter your village or city"
+          <input id="cart-delivery-city" type="text" list="cart-delivery-area-options" autocomplete="off" placeholder="Start typing your village / city"
             class="w-full rounded-xl border border-outline-variant bg-white px-3 py-2.5 text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none">
-          <p class="mt-1.5 text-[11px] text-on-surface-variant">Uchipuli: ₹10 · Other villages/cities: ₹20. Final charge is confirmed at checkout.</p>
+          <datalist id="cart-delivery-area-options"></datalist>
+          <p class="mt-1.5 text-[11px] text-on-surface-variant">Suggestions show approximate distance and delivery fee from Uchipuli. Final checkout confirms any first-order free-delivery offer.</p>
         </div>
 
         <div class="space-y-2.5 text-xs text-on-surface-variant pb-4 border-b border-outline-variant/40">
@@ -52,7 +53,7 @@
           </div>
           <div class="flex justify-between">
             <span>Delivery Fee</span>
-            <span class="font-bold text-primary" id="full-page-delivery-fee">Enter village/city</span>
+            <span class="font-bold text-primary" id="full-page-delivery-fee">Choose village</span>
           </div>
           <div class="flex justify-between text-emerald-700 font-medium">
             <span>Food-Safe Packaging</span>
@@ -86,6 +87,10 @@
 </main>
 
 <script>
+  const deliveryAreaSuggestionsUrl = "{{ delivery_area_suggestions_url }}";
+  let cartSelectedDeliveryArea = null;
+  let cartSuggestionTimer = null;
+
   function renderFullPageCart() {
     const items = AramCart.items || [];
     const container = document.getElementById('full-page-cart-items');
@@ -95,15 +100,19 @@
     const subtotal = Number(AramCart.total || 0);
     const cityInput = document.getElementById('cart-delivery-city');
     const deliveryFeeEl = document.getElementById('full-page-delivery-fee');
-    const city = (cityInput?.value || '').trim().toLocaleLowerCase().replace(/\\s+/g, ' ');
+    const city = (cityInput?.value || '').trim();
     const hasCity = city.length > 0;
-    const deliveryFee = city === 'uchipuli' ? 10 : 20;
+    const deliveryFee = cartSelectedDeliveryArea ? Number(cartSelectedDeliveryArea.delivery_charge) : null;
 
     if (subtotalEl) subtotalEl.textContent = `₹${subtotal.toFixed(2)}`;
-    if (deliveryFeeEl) deliveryFeeEl.textContent = hasCity ? `₹${deliveryFee.toFixed(2)}` : 'Enter village/city';
-    if (totalEl) totalEl.textContent = hasCity
-      ? `₹${(subtotal + deliveryFee).toFixed(2)}`
-      : 'Enter city';
+    if (deliveryFeeEl) {
+      deliveryFeeEl.textContent = deliveryFee === null
+        ? (hasCity ? 'Choose a suggested village' : 'Enter village/city')
+        : `₹${deliveryFee.toFixed(2)} · ~${cartSelectedDeliveryArea.distance_km} km`;
+    }
+    if (totalEl) totalEl.textContent = deliveryFee === null
+      ? (hasCity ? 'Check service area' : 'Enter city')
+      : `₹${(subtotal + deliveryFee).toFixed(2)}`;
 
     if (items.length === 0) {
       if (container) container.classList.add('hidden');
@@ -142,14 +151,45 @@
     }
   }
 
+  async function refreshCartVillageSuggestions() {
+    const cityInput = document.getElementById('cart-delivery-city');
+    const datalist = document.getElementById('cart-delivery-area-options');
+    if (!cityInput || !datalist) return;
+    const query = cityInput.value.trim();
+    try {
+      const response = await fetch(`${deliveryAreaSuggestionsUrl}?q=${encodeURIComponent(query)}`, {
+        credentials: 'same-origin',
+        headers: {'Accept': 'application/json'}
+      });
+      if (!response.ok) return;
+      const payload = await response.json();
+      const results = payload.results || [];
+      datalist.replaceChildren();
+      results.forEach(area => {
+        const option = document.createElement('option');
+        option.value = area.name;
+        option.label = area.label;
+        datalist.appendChild(option);
+      });
+      cartSelectedDeliveryArea = results.find(area => area.name.toLocaleLowerCase() === query.toLocaleLowerCase()) || null;
+      renderFullPageCart();
+    } catch (error) {
+      cartSelectedDeliveryArea = null;
+      renderFullPageCart();
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     const cityInput = document.getElementById('cart-delivery-city');
     if (cityInput) {
       cityInput.value = sessionStorage.getItem('aram_delivery_city') || '';
       cityInput.addEventListener('input', () => {
         sessionStorage.setItem('aram_delivery_city', cityInput.value);
+        clearTimeout(cartSuggestionTimer);
+        cartSuggestionTimer = setTimeout(refreshCartVillageSuggestions, 140);
         renderFullPageCart();
       });
+      refreshCartVillageSuggestions();
     }
     AramCart.sync().then(renderFullPageCart);
   });
