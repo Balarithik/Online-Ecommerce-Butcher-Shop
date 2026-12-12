@@ -237,6 +237,41 @@ class CustomerAuthenticationTests(TestCase):
         self.assertEqual(order.location, '')
 
 
+    def test_customer_pages_use_mobile_number_and_never_expose_username_fields(self):
+        signup = self.client.get(reverse("customer_signup"))
+        login = self.client.get(reverse("customer_login"))
+        self.assertContains(signup, 'name="mobile"')
+        self.assertNotContains(signup, 'name="username"')
+        self.assertNotContains(signup, "Username / Phone Number")
+        self.assertContains(login, 'name="mobile"')
+        self.assertNotContains(login, 'name="username"')
+        self.assertNotContains(login, "registered username")
+
+    def test_customer_signup_rejects_duplicate_mobile_number(self):
+        existing = User.objects.create_user("legacy-existing", password="A-strong-password123")
+        existing.customer_profile.mobile = "9876543210"
+        existing.customer_profile.save(update_fields=["mobile"])
+        response = self.client.post(reverse("customer_signup"), {
+            "mobile": "9876543210",
+            "password1": "A-strong-password123",
+            "password2": "A-strong-password123",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "already exists")
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_customer_login_does_not_accept_internal_username(self):
+        customer = User.objects.create_user("legacy-internal-name", password="A-strong-password123")
+        customer.customer_profile.mobile = "9876543210"
+        customer.customer_profile.save(update_fields=["mobile"])
+        response = self.client.post(reverse("customer_login"), {
+            "mobile": "legacy-internal-name",
+            "password": "A-strong-password123",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+
 class HomeProductNavigationTests(TestCase):
     def test_home_buy_now_opens_the_selected_product_page(self):
         product = Products.objects.create(
