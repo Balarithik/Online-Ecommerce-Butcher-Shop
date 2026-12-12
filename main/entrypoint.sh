@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-
+python manage.py flush
 if [ "${SKIP_DJANGO_STARTUP_TASKS:-0}" != "1" ]; then
     echo "==> Applying database migrations..."
     python manage.py migrate --noinput
