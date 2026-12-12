@@ -108,7 +108,7 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | `urls.py` | Root URLconf: healthz, admin, dashboard, about, products, orders, home. |
 | `wsgi.py` | WSGI application for Gunicorn. |
 | `asgi.py` | ASGI entry (unused by current Procfile). |
-| `views.py` | `/healthz/` and custom `csrf_failure` view. |
+| `views.py` | `/healthz/` and custom `csrf_failure` view. |\n| `security.py` | Production CSP report-only and browser security headers. |
 | `context_processors.py` | Exposes shared shop settings to templates (e.g. contact number). |
 | `templates/` | All HTML templates (base, home, store, orders, accounts, admin, about). |
 | `templates/base/base.html` | Global chrome, cart drawer, CSRF sync, Tailwind config. |
@@ -124,8 +124,8 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 
 | File | Purpose |
 |------|---------|
-| `views.py` | Home page; customer login/signup/logout/account/delete (CSRF-safe auth). |
-| `forms.py` | Signup, profile, address forms. |
+| `views.py` | Home page; customer login/signup/logout/account/delete (CSRF-safe auth and rate limiting). |
+| `forms.py` | Signup, profile, address forms. |\n| `rate_limits.py` | Cache-backed customer login/signup attempt limits. |
 | `models.py` | `CustomerProfile`, `CustomerAddress`. |
 | `urls.py` | `/`, `/login/`, `/signup/`, `/account/`, etc. |
 | `admin.py` | Registers customer models in Django admin. |
@@ -177,7 +177,7 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 
 ---
 
-## CSRF / auth notes
+## Production hardening\n\n- Customer login is limited to 5 failed attempts per source IP per 15-minute cache window; signup is limited to 10. The current default Django local-memory cache is suitable for a single web instance. Before running multiple web instances, configure a shared cache backend so limits apply across instances.\n- Production responses add a CSP in report-only mode, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. Review browser console reports and third-party assets before changing CSP to enforcement mode.\n- HSTS is enabled for one year and includes subdomains when `DEBUG=False`; serve the site only over HTTPS.\n- The delivery allowlist is optional for backward compatibility. Configure the complete owner-approved list before public launch; do not copy the example list without verifying delivery coverage.\n\n## CSRF / auth notes
 
 Customer `/signup/` and `/login/` (and admin login) use `@never_cache` + `@ensure_csrf_cookie` so browsers/proxies do not cache a stale CSRF form token. Production must set `CSRF_TRUSTED_ORIGINS` to the public HTTPS origin. `base.html` also re-syncs hidden CSRF fields from the `csrftoken` cookie on `pageshow`/`submit` (helps mobile back-forward cache).
 
