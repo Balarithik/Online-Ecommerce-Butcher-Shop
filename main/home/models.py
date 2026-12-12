@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+import uuid
 
 
 class CustomerProfile(models.Model):
@@ -9,11 +10,17 @@ class CustomerProfile(models.Model):
         on_delete=models.CASCADE,
         related_name="customer_profile",
     )
+    customer_id = models.CharField(max_length=16, unique=True, editable=False)
     mobile = models.CharField(max_length=10, blank=True)
     number_of_orders = models.PositiveIntegerField(default=0)
 
+    def save(self, *args, **kwargs):
+        if not self.customer_id:
+            self.customer_id = f"LBC-{uuid.uuid4().hex[:12].upper()}"
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"Profile for {self.user.username}"
+        return f"{self.customer_id} - {self.user.username}"
 
 
 class CustomerAddress(models.Model):
