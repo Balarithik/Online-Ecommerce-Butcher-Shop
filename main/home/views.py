@@ -9,8 +9,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from orders.models import Order
-from .forms import CustomerAddressForm, CustomerProfileForm, CustomerSignupForm, CustomerFeedbackForm
+from .forms import CustomerAddressForm, CustomerProfileForm, CustomerSignupForm, CustomerFeedbackForm, PhoneLoginForm
 from .models import CustomerAddress, CustomerProfile, CustomerFeedback
+from django.contrib.auth import get_user_model
+import uuid
 from store.models import Products
 
 
@@ -30,7 +32,7 @@ def customer_login(request):
         if next_url and url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
             return redirect(next_url)
         return redirect('home')
-    form = AuthenticationForm(request, data=request.POST or None)
+    form = PhoneLoginForm(request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         guest_session_key = request.session.session_key
         user = form.get_user()
@@ -59,7 +61,17 @@ def customer_signup(request):
     form = CustomerSignupForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         guest_session_key = request.session.session_key
-        user = form.save()
+        User = get_user_model()
+        user = User.objects.create_user(
+            username=f"customer_{uuid.uuid4().hex}",
+            first_name=form.cleaned_data["first_name"].strip(),
+            email=form.cleaned_data["email"].strip(),
+            password=form.cleaned_data["password1"],
+        )
+        profile, _ = CustomerProfile.objects.get_or_create(user=user)
+        profile.mobile = form.cleaned_data["mobile"]
+        profile.save(update_fields=["mobile"])
+        user = authenticate(request, phone_number=profile.mobile, password=form.cleaned_data["password1"])
         login(request, user)
         from orders.views import get_or_create_cart
         get_or_create_cart(request, merge_session_key=guest_session_key)
