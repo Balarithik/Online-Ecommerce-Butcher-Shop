@@ -3,6 +3,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import HttpResponse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -13,6 +14,10 @@ from .models import CustomerAddress, CustomerProfile, CustomerFeedback
 from django.contrib.auth import get_user_model
 import uuid
 from store.models import Products
+from .rate_limits import (
+    LOGIN_ATTEMPT_LIMIT, SIGNUP_ATTEMPT_LIMIT,
+    clear_failed_attempts, is_rate_limited, record_failed_attempt,
+)
 
 
 
@@ -32,7 +37,10 @@ def customer_login(request):
             return redirect(next_url)
         return redirect('home')
     form = PhoneLoginForm(request, data=request.POST or None)
+    if request.method == 'POST' and is_rate_limited(request, 'login', LOGIN_ATTEMPT_LIMIT):
+        return HttpResponse('Too many sign-in attempts. Please wait 15 minutes and try again.', status=429)
     if request.method == 'POST' and form.is_valid():
+        clear_failed_attempts(request, 'login')
         guest_session_key = request.session.session_key
         user = form.get_user()
         login(request, user)
@@ -42,6 +50,8 @@ def customer_login(request):
         if next_url and url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
             return redirect(next_url)
         return redirect('home')
+    if request.method == 'POST':
+        record_failed_attempt(request, 'login')
     response = render(request, 'accounts/login.html', {
         'form': form,
         'next': next_url
@@ -58,7 +68,10 @@ def customer_signup(request):
             return redirect(next_url)
         return redirect('home')
     form = CustomerSignupForm(request.POST or None)
+    if request.method == 'POST' and is_rate_limited(request, 'signup', SIGNUP_ATTEMPT_LIMIT):
+        return HttpResponse('Too many account creation attempts. Please wait 15 minutes and try again.', status=429)
     if request.method == 'POST' and form.is_valid():
+        clear_failed_attempts(request, 'signup')
         guest_session_key = request.session.session_key
         User = get_user_model()
         try:
@@ -85,6 +98,8 @@ def customer_signup(request):
             if next_url and url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
                 return redirect(next_url)
             return redirect('home')
+    if request.method == 'POST':
+        record_failed_attempt(request, 'signup')
     response = render(request, 'accounts/signup.html', {
         'form': form,
         'next': next_url
