@@ -14,13 +14,16 @@ class CustomerProfile(models.Model):
     mobile = models.CharField(max_length=10, blank=True)
     number_of_orders = models.PositiveIntegerField(default=0)
 
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("mobile",), condition=~Q(mobile=""), name="unique_nonempty_customer_mobile")]
+
     def save(self, *args, **kwargs):
         if not self.customer_id:
             self.customer_id = f"LBC-{uuid.uuid4().hex[:12].upper()}"
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.customer_id} - {self.user.username}"
+        return f"{self.customer_id}"
 
 
 class CustomerAddress(models.Model):
@@ -55,7 +58,7 @@ class CustomerAddress(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.label} address for {self.user.username}"
+        return f"{self.label} address"
 
     @property
     def formatted_address(self):

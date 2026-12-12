@@ -25,12 +25,12 @@ class CustomerAuthenticationTests(TestCase):
 
     def test_customer_can_sign_up_and_is_logged_in(self):
         response = self.client.post(reverse('customer_signup'), {
-            'username': 'customer', 'password1': 'A-strong-password123',
+            'mobile': '9876543210', 'first_name': 'Customer', 'password1': 'A-strong-password123',
             'password2': 'A-strong-password123',
         })
         self.assertRedirects(response, reverse('home'))
-        self.assertTrue(User.objects.filter(username='customer').exists())
-        self.assertEqual(str(self.client.get(reverse('home')).wsgi_request.user), 'customer')
+        self.assertTrue(CustomerProfile.objects.filter(mobile='9876543210').exists())
+        self.assertEqual(self.client.get(reverse('home')).wsgi_request.user.customer_profile.mobile, '9876543210')
 
     def test_every_new_customer_gets_a_unique_id_and_dashboard_displays_it(self):
         first = User.objects.create_user('customer-one', password='A-strong-password123')
@@ -63,7 +63,7 @@ class CustomerAuthenticationTests(TestCase):
         self.assertIn('no-store', signup_page['Cache-Control'])
 
         rejected = csrf_client.post(reverse('customer_signup'), {
-            'username': 'csrf-customer',
+            'mobile': '9876543211',
             'password1': 'A-strong-password123',
             'password2': 'A-strong-password123',
             'next': '/products/Checkout/1/1.000/',
@@ -72,30 +72,34 @@ class CustomerAuthenticationTests(TestCase):
 
         response = csrf_client.post(reverse('customer_signup'), {
             'csrfmiddlewaretoken': csrf_match.group(1),
-            'username': 'csrf-customer',
+            'mobile': '9876543211',
             'password1': 'A-strong-password123',
             'password2': 'A-strong-password123',
             'next': '/products/Checkout/1/1.000/',
         })
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(User.objects.filter(username='csrf-customer').exists())
+        self.assertTrue(CustomerProfile.objects.filter(mobile='9876543211').exists())
 
     def test_customer_can_log_in(self):
-        User.objects.create_user('customer', password='A-strong-password123')
+        customer = User.objects.create_user('customer', password='A-strong-password123')
+        customer.customer_profile.mobile = '9876543210'
+        customer.customer_profile.save(update_fields=['mobile'])
         response = self.client.post(reverse('customer_login'), {
-            'username': 'customer', 'password': 'A-strong-password123',
+            'mobile': '9876543210', 'password': 'A-strong-password123',
         })
         self.assertRedirects(response, reverse('home'))
 
     def test_customer_login_sets_csrf_cookie_and_rejects_missing_token(self):
-        User.objects.create_user('customer', password='A-strong-password123')
+        customer = User.objects.create_user('customer', password='A-strong-password123')
+        customer.customer_profile.mobile = '9876543210'
+        customer.customer_profile.save(update_fields=['mobile'])
         csrf_client = Client(enforce_csrf_checks=True)
         login_page = csrf_client.get(reverse('customer_login'))
         self.assertIn('csrftoken', csrf_client.cookies)
         self.assertIn('no-store', login_page['Cache-Control'])
 
         rejected = csrf_client.post(reverse('customer_login'), {
-            'username': 'customer',
+            'mobile': '9876543210',
             'password': 'A-strong-password123',
         })
         self.assertEqual(rejected.status_code, 403)
@@ -133,7 +137,6 @@ class CustomerAuthenticationTests(TestCase):
 
         response = self.client.post(reverse('customer_account'), {
             'action': 'update_profile',
-            'username': 'asha-kumar',
             'first_name': 'Asha',
             'last_name': 'Kumar',
             'email': 'asha@example.com',
@@ -141,7 +144,6 @@ class CustomerAuthenticationTests(TestCase):
         })
         self.assertRedirects(response, reverse('customer_account'))
         user.refresh_from_db()
-        self.assertEqual(user.username, 'asha-kumar')
         self.assertEqual(user.get_full_name(), 'Asha Kumar')
         self.assertEqual(user.email, 'asha@example.com')
         self.assertEqual(user.customer_profile.mobile, '9876543210')
@@ -233,6 +235,48 @@ class CustomerAuthenticationTests(TestCase):
         self.assertEqual(order.name, 'Deleted customer')
         self.assertIsNone(order.mobile)
         self.assertEqual(order.location, '')
+
+
+    def test_customer_pages_use_mobile_number_and_never_expose_username_fields(self):
+        signup = self.client.get(reverse("customer_signup"))
+        login = self.client.get(reverse("customer_login"))
+        self.assertContains(signup, 'name="mobile"')
+        self.assertNotContains(signup, 'name="username"')
+        self.assertNotContains(signup, "Username / Phone Number")
+        self.assertContains(login, 'name="mobile"')
+        self.assertNotContains(login, 'name="username"')
+        self.assertNotContains(login, "registered username")
+        customer = User.objects.create_user("account-template-user", password="A-strong-password123")
+        customer.customer_profile.mobile = "9876543212"
+        customer.customer_profile.save(update_fields=["mobile"])
+        self.client.force_login(customer)
+        account = self.client.get(reverse("customer_account"))
+        self.assertContains(account, 'name="mobile"')
+        self.assertNotContains(account, 'name="username"')
+
+    def test_customer_signup_rejects_duplicate_mobile_number(self):
+        existing = User.objects.create_user("legacy-existing", password="A-strong-password123")
+        existing.customer_profile.mobile = "9876543210"
+        existing.customer_profile.save(update_fields=["mobile"])
+        response = self.client.post(reverse("customer_signup"), {
+            "mobile": "9876543210",
+            "password1": "A-strong-password123",
+            "password2": "A-strong-password123",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "already exists")
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_customer_login_does_not_accept_internal_username(self):
+        customer = User.objects.create_user("legacy-internal-name", password="A-strong-password123")
+        customer.customer_profile.mobile = "9876543210"
+        customer.customer_profile.save(update_fields=["mobile"])
+        response = self.client.post(reverse("customer_login"), {
+            "mobile": "legacy-internal-name",
+            "password": "A-strong-password123",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
 
 
 class HomeProductNavigationTests(TestCase):

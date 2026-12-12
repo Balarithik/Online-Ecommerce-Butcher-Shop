@@ -384,7 +384,7 @@ def admin_customers(request):
 
     if query:
         customers = customers.filter(
-            Q(username__icontains=query) |
+            Q(customer_profile__mobile__icontains=query) |
             Q(first_name__icontains=query) |
             Q(email__icontains=query)
         )

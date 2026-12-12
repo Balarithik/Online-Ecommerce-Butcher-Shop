@@ -12,10 +12,14 @@ class CustomerAccountSecurityTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("alice", password="Strong-password-123!")
         self.other = User.objects.create_user("bob", password="Strong-password-123!")
+        self.user.customer_profile.mobile = "9876543210"
+        self.user.customer_profile.save(update_fields=["mobile"])
+        self.other.customer_profile.mobile = "9876543211"
+        self.other.customer_profile.save(update_fields=["mobile"])
 
     def test_login_rejects_external_redirect(self):
         response = self.client.post(reverse("customer_login"), {
-            "username": "alice", "password": "Strong-password-123!",
+            "mobile": "9876543210", "password": "Strong-password-123!",
             "next": "https://evil.example/",
         })
         self.assertEqual(response.status_code, 302)
@@ -23,7 +27,7 @@ class CustomerAccountSecurityTests(TestCase):
 
     def test_signup_rejects_protocol_relative_redirect(self):
         response = self.client.post(reverse("customer_signup"), {
-            "username": "new-customer",
+            "mobile": "9876543212",
             "password1": "Strong-password-123!",
             "password2": "Strong-password-123!",
             "next": "//evil.example/",
