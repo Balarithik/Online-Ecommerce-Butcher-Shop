@@ -22,7 +22,7 @@ def main():
         assert login_response and login_response.status == 200
         expect(page.get_by_label("Mobile number")).to_be_visible()
         expect(page.locator('input[name="username"]')).to_have_count(0)
-        expect(page.get_by_label("Password")).to_be_visible()
+        expect(page.locator('input[name="password"]')).to_be_visible()
 
         assert not errors, "Browser JavaScript errors: " + "; ".join(errors)
         browser.close()
