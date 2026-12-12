@@ -17,8 +17,8 @@ Django + React ecommerce storefront for a local poultry shop. Customers browse p
 | Media / images | **Cloudinary** (`django-cloudinary-storage`) when configured; local `MEDIA_ROOT` otherwise |
 | Frontend (store) | Django templates + **Tailwind CSS CDN** + Material Symbols |
 | Splash / warm-up UI | **React 19** + **Vite 8** (`SplashScreen/`) |
-| Notifications | Optional **Twilio** SMS / WhatsApp |
-| Auth | Django auth; customer signup/login + superuser admin dashboard |
+| Notifications | **MSG91 SMS** queue (optional; requires credentials and a running worker) |
+| Auth | Customer mobile-number + password login (no OTP); Django username/password remains for administrators |
 | Hosting | **Render** and/or **AWS Elastic Beanstalk** |
 | CI/CD | **GitHub Actions** (`.github/workflows/`) |
 
@@ -80,7 +80,7 @@ npm run dev
 1. Set `DEBUG=False`, a unique `SECRET_KEY`, `ALLOWED_HOSTS`, and `CSRF_TRUSTED_ORIGINS` (include every public HTTPS origin, e.g. `https://lakshmi-broliers.onrender.com`).
 2. Prefer `DATABASE_URL` (Postgres). SQLite is wiped on ephemeral hosts.
 3. Configure Cloudinary for persistent product images.
-4. For Render with the service root directory set to `main`, use build command `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput`. Set the start command to `python manage.py bootstrap_superuser && gunicorn main.wsgi:application`. The bootstrap command creates the initial superuser from environment variables on startup and safely leaves an existing superuser unchanged. Do not run `makemigrations` during deployment.
+4. For native Render deployment with service root directory `main`, install dependencies, apply committed migrations, collect static files, and start Gunicorn. If SMS notifications are enabled, also create a Render Background Worker running `python manage.py process_notifications --loop --interval 15 --limit 50` with the same database and MSG91 environment variables. Docker deployments use `container_supervisor.py` to run Gunicorn and the SMS worker together. Do not run `makemigrations` during deployment.
 5. Serve with Gunicorn (`main/Procfile`), not `runserver`.
 
 ### Render
