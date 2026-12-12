@@ -22,8 +22,8 @@ def normalize_and_deduplicate_mobile_numbers(apps, schema_editor):
 
         if not digits:
             address = Address.objects.using(db).filter(
-                user_id=profile.user_id, is_default=True
-            ).first()
+                user_id=profile.user_id
+            ).order_by("-is_default", "-created_at", "-pk").first()
             candidate = address.mobile if address else ""
             if not candidate:
                 order = Order.objects.using(db).filter(
