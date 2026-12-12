@@ -22,7 +22,7 @@
           type="search"
           name="q"
           value="{{ query|default:'' }}"
-          placeholder="Search name, username, or email..."
+          placeholder="Search name, mobile, or email..."
           class="w-full min-w-0 rounded-xl border border-outline-variant bg-white py-2 pl-9 pr-3 text-xs font-medium shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 md:w-72"
         />
       </div>
@@ -58,8 +58,8 @@
           {% for customer in customers %}
           <tr class="transition-colors hover:bg-surface-container-low/50">
             <td class="px-4 py-3.5">
-              <p class="font-bold text-on-surface">{{ customer.get_full_name|default:customer.username }}</p>
-              <p class="mt-0.5 text-[11px] text-on-surface-variant">@{{ customer.username }}</p>
+              <p class="font-bold text-on-surface">{{ customer.get_full_name|default:customer.customer_profile.mobile }}</p>
+              <p class="mt-0.5 text-[11px] text-on-surface-variant">{{ customer.customer_profile.mobile|default:"Mobile not provided" }}</p>
             </td>
             <td class="break-all px-4 py-3.5 text-on-surface-variant">{{ customer.email|default:"No email provided" }}</td>
             <td class="px-4 py-3.5 text-on-surface-variant">{{ customer.date_joined|date:"M d, Y" }}</td>
@@ -85,7 +85,7 @@
           <span class="material-symbols-outlined flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-[20px] text-primary">person</span>
           <div class="min-w-0">
             <h2 class="break-words text-sm font-bold text-on-surface">{{ customer.get_full_name|default:customer.username }}</h2>
-            <p class="mt-0.5 break-all text-[11px] text-on-surface-variant">@{{ customer.username }}</p>
+            <p class="mt-0.5 break-all text-[11px] text-on-surface-variant">{{ customer.customer_profile.mobile|default:"Mobile not provided" }}</p>
           </div>
         </div>
         <span class="shrink-0 rounded-full bg-primary/5 px-2.5 py-1 text-[10px] font-extrabold text-primary">{{ customer.order_count }} order{{ customer.order_count|pluralize }}</span>
