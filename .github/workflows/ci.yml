@@ -39,14 +39,14 @@ jobs:
           python-version-file: main/.python-version
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.19"
           enable-cache: true
-          cache-dependency-glob: uv.lock
+          cache-dependency-glob: main/uv.lock
 
       - name: Refresh security-patched dependency lock in CI workspace
-        run: uv lock --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3
+        run: uv lock --upgrade-package django --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3
 
       - name: Sync locked dependencies
         run: uv sync --locked --no-dev
@@ -75,7 +75,7 @@ jobs:
 
       - name: Verify Dockerfile refreshes lock after copying source
         run: |
-          awk '/COPY \. \/app\// { copied=1 } copied && /uv lock --upgrade-package certifi/ { refreshed=1 } END { exit !(copied && refreshed) }' main/Dockerfile
+          awk '/COPY \. \/app\// { copied=1 } copied && /uv lock([[:space:]]|$)/ { refreshed=1 } END { exit !(copied && refreshed) }' main/Dockerfile
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -160,11 +160,11 @@ jobs:
         working-directory: main
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.19"
       - name: Refresh security-patched dependency lock in CI workspace
-        run: uv lock --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3
+        run: uv lock --upgrade-package django --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3
       - name: Export locked production dependencies
         run: uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/requirements-audit.txt
       - name: Run pip-audit
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version-file: main/.python-version
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.19"
           # This job launches a long-running Django process. Disable the action's
@@ -190,7 +190,7 @@ jobs:
           enable-cache: false
       - name: Refresh security-patched dependency lock in CI workspace
         working-directory: main
-        run: uv lock --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3
+        run: uv lock --upgrade-package django --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3
       - name: Install locked backend dependencies
         working-directory: main
         run: uv sync --locked --no-dev
@@ -242,7 +242,7 @@ jobs:
           fi
       - name: Upload ZAP report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: owasp-zap-baseline-report
           path: ${{ runner.temp }}/zap-work/zap-report.json

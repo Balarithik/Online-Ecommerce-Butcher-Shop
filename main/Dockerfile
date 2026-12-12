@@ -17,7 +17,7 @@ WORKDIR /app
 # CI uses the same four-package refresh; this prevents Render from failing when uv.lock drifts.
 COPY pyproject.toml uv.lock /app/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv lock --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3 \
+    uv lock --upgrade-package django --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3 \
     && uv sync --locked --no-dev --no-install-project
 
 # Copy application source code
@@ -28,7 +28,7 @@ COPY . /app/
 # source, then install against that exact lockfile. This is required for a
 # clean Render build from the repository context.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv lock --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3 \
+    uv lock --upgrade-package django --upgrade-package certifi --upgrade-package pillow --upgrade-package sqlparse --upgrade-package urllib3 \
     && uv sync --locked --no-dev --no-install-project
 
 # Ensure entrypoint script is executable with Unix line endings

@@ -32,6 +32,22 @@ class CustomerAuthenticationTests(TestCase):
         self.assertTrue(User.objects.filter(username='customer').exists())
         self.assertEqual(str(self.client.get(reverse('home')).wsgi_request.user), 'customer')
 
+    def test_every_new_customer_gets_a_unique_id_and_dashboard_displays_it(self):
+        first = User.objects.create_user('customer-one', password='A-strong-password123')
+        second = User.objects.create_user('customer-two', password='A-strong-password123')
+
+        first_id = first.customer_profile.customer_id
+        second_id = second.customer_profile.customer_id
+        self.assertRegex(first_id, r'^LBC-[A-F0-9]{12}$')
+        self.assertRegex(second_id, r'^LBC-[A-F0-9]{12}$')
+        self.assertNotEqual(first_id, second_id)
+
+        self.client.force_login(first)
+        response = self.client.get(reverse('customer_account'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Your customer ID')
+        self.assertContains(response, first_id)
+
     def test_customer_signup_sets_csrf_cookie_and_accepts_matching_form_token(self):
         csrf_client = Client(enforce_csrf_checks=True)
         signup_page = csrf_client.get(
@@ -188,7 +204,9 @@ class CustomerAuthenticationTests(TestCase):
     def test_customer_can_delete_account_without_deleting_order_history(self):
         user = User.objects.create_user('customer', password='A-strong-password123')
         self.client.force_login(user)
-        CustomerProfile.objects.create(user=user, mobile='9876543210')
+        profile = user.customer_profile
+        profile.mobile = '9876543210'
+        profile.save(update_fields=['mobile'])
         CustomerAddress.objects.create(
             user=user,
             recipient_name='Customer',
