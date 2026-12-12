@@ -204,7 +204,9 @@ class CustomerAuthenticationTests(TestCase):
     def test_customer_can_delete_account_without_deleting_order_history(self):
         user = User.objects.create_user('customer', password='A-strong-password123')
         self.client.force_login(user)
-        CustomerProfile.objects.create(user=user, mobile='9876543210')
+        profile = user.customer_profile
+        profile.mobile = '9876543210'
+        profile.save(update_fields=['mobile'])
         CustomerAddress.objects.create(
             user=user,
             recipient_name='Customer',
