@@ -30,7 +30,7 @@ class CustomerAuthenticationTests(TestCase):
         })
         self.assertRedirects(response, reverse('home'))
         self.assertTrue(CustomerProfile.objects.filter(mobile='9876543210').exists())
-        self.assertEqual(str(self.client.get(reverse('home')).wsgi_request.user), 'customer')
+        self.assertEqual(self.client.get(reverse('home')).wsgi_request.user.customer_profile.mobile, '9876543210')
 
     def test_every_new_customer_gets_a_unique_id_and_dashboard_displays_it(self):
         first = User.objects.create_user('customer-one', password='A-strong-password123')
@@ -72,7 +72,7 @@ class CustomerAuthenticationTests(TestCase):
 
         response = csrf_client.post(reverse('customer_signup'), {
             'csrfmiddlewaretoken': csrf_match.group(1),
-            'username': 'csrf-customer',
+            'mobile': '9876543211',
             'password1': 'A-strong-password123',
             'password2': 'A-strong-password123',
             'next': '/products/Checkout/1/1.000/',
