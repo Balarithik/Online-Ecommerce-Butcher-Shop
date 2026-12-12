@@ -1,6 +1,7 @@
 import re
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from orders.models import Order
@@ -427,3 +428,43 @@ class CustomerFeedbackTests(TestCase):
         about = self.client.get(reverse("aboutus"))
         self.assertContains(about, "Lakshmi Broliers, Railway station road, Uchipuli, Ramanathapuram 623534")
         self.assertContains(about, "Lakshmi%20Broliers,%20Railway%20station%20road")
+
+    def test_customer_login_is_throttled_after_five_failed_attempts(self):
+        cache.clear()
+        for _ in range(5):
+            response = self.client.post(reverse("customer_login"), {
+                "mobile": "9876543210",
+                "password": "incorrect-password",
+            })
+            self.assertEqual(response.status_code, 200)
+        blocked = self.client.post(reverse("customer_login"), {
+            "mobile": "9876543210",
+            "password": "incorrect-password",
+        })
+        self.assertEqual(blocked.status_code, 429)
+        cache.clear()
+
+    def test_customer_signup_is_throttled_after_ten_failed_attempts(self):
+        cache.clear()
+        for _ in range(10):
+            response = self.client.post(reverse("customer_signup"), {
+                "mobile": "invalid",
+                "password1": "A-strong-password123",
+                "password2": "A-strong-password123",
+            })
+            self.assertEqual(response.status_code, 200)
+        blocked = self.client.post(reverse("customer_signup"), {
+            "mobile": "invalid",
+            "password1": "A-strong-password123",
+            "password2": "A-strong-password123",
+        })
+        self.assertEqual(blocked.status_code, 429)
+        cache.clear()
+
+    @override_settings(DEBUG=False, SECURE_SSL_REDIRECT=False)
+    def test_production_security_headers_are_present(self):
+        response = self.client.get(reverse("health_check"))
+        self.assertIn("Content-Security-Policy-Report-Only", response)
+        self.assertIn("object-src 'none'", response["Content-Security-Policy-Report-Only"])
+        self.assertIn("Permissions-Policy", response)
+        self.assertEqual(response["Cross-Origin-Opener-Policy"], "same-origin")

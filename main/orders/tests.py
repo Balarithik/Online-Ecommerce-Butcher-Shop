@@ -11,7 +11,7 @@ from orders.models import Cart, CartItem, Order
 from orders.forms import OrderForm
 from orders.notifications import enqueue_order_event, deliver_notification
 from orders.models import NotificationDelivery, DeliveryPricingConfig, DeliveryRateSlab
-from orders.delivery import calculate_delivery_quote
+from orders.delivery import calculate_delivery_quote, validate_serviceable_city
 from home.models import CustomerAddress
 from decimal import Decimal
 
@@ -613,3 +613,21 @@ class DeliveryPricingServiceTests(TestCase):
     def test_empty_city_is_rejected(self):
         with self.assertRaises(ValueError):
             calculate_delivery_quote("")
+
+    @override_settings(DELIVERY_SERVICEABLE_CITIES=("uchipuli", "ramanathapuram"))
+    def test_delivery_allowlist_accepts_configured_cities_case_insensitively(self):
+        self.assertEqual(validate_serviceable_city(" UCHIPULI "), "uchipuli")
+        quote = calculate_delivery_quote("Ramanathapuram")
+        self.assertEqual(quote["delivery_charge"], Decimal("20.00"))
+
+    @override_settings(DELIVERY_SERVICEABLE_CITIES=("uchipuli", "ramanathapuram"))
+    def test_delivery_allowlist_rejects_unapproved_cities(self):
+        with self.assertRaisesMessage(ValueError, "delivery is not currently available"):
+            calculate_delivery_quote("Madurai")
+
+    @override_settings(DELIVERY_SERVICEABLE_CITIES=())
+    def test_empty_delivery_allowlist_preserves_existing_v1_city_pricing(self):
+        self.assertEqual(
+            calculate_delivery_quote("Vedalai")["delivery_charge"],
+            Decimal("20.00"),
+        )

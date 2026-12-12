@@ -5,6 +5,9 @@ if [ "${SKIP_DJANGO_STARTUP_TASKS:-0}" != "1" ]; then
     echo "==> Applying database migrations..."
     python manage.py migrate --noinput
 
+    echo "==> Ensuring shared cache table exists..."
+    python manage.py createcachetable django_cache
+
     echo "==> Creating initial superuser (if not already present)..."
     python manage.py bootstrap_superuser
 

@@ -80,13 +80,15 @@ npm run dev
 1. Set `DEBUG=False`, a unique `SECRET_KEY`, `ALLOWED_HOSTS`, and `CSRF_TRUSTED_ORIGINS` (include every public HTTPS origin, e.g. `https://lakshmi-broliers.onrender.com`).
 2. Prefer `DATABASE_URL` (Postgres). SQLite is wiped on ephemeral hosts.
 3. Configure Cloudinary for persistent product images.
-4. For native Render deployment with service root directory `main`, install dependencies, apply committed migrations, collect static files, and start Gunicorn. If SMS notifications are enabled, also create a Render Background Worker running `python manage.py process_notifications --loop --interval 15 --limit 50` with the same database and MSG91 environment variables. Docker deployments use `container_supervisor.py` to run Gunicorn and the SMS worker together. Do not run `makemigrations` during deployment.
-5. Serve with Gunicorn (`main/Procfile`), not `runserver`.
+4. Set `DELIVERY_SERVICEABLE_CITIES` to the exact comma-separated villages/cities the shop has approved for delivery. Do not leave it empty for unrestricted public launch.
+5. Verify login throttling and security headers in production. The CSP is report-only until third-party assets are reviewed. Use a shared cache before scaling to multiple web instances.
+6. For native Render deployment with service root directory `main`, install dependencies, apply committed migrations, collect static files, and start Gunicorn. If SMS notifications are enabled, also create a Render Background Worker running `python manage.py process_notifications --loop --interval 15 --limit 50` with the same database and MSG91 environment variables. Docker deployments use `container_supervisor.py` to run Gunicorn and the SMS worker together. Do not run `makemigrations` during deployment.
+7. Serve with Gunicorn (`main/Procfile`), not `runserver`.
 
 ### Render
 
 - Root / start command should target `main/` (Gunicorn `main.wsgi:application`).
-- Set `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS=lakshmi-broliers.onrender.com`, `CSRF_TRUSTED_ORIGINS=https://lakshmi-broliers.onrender.com`, `DATABASE_URL`, `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`, and either `CLOUDINARY_URL` or the three `CLOUDINARY_*` values. Use the exact active API key/secret pair from the same Cloudinary product environment; do not use the values in old local files or Docker images. Set `WHATSAPP_NUMBER` as required.
+- Set `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS=lakshmi-broliers.onrender.com`, `CSRF_TRUSTED_ORIGINS=https://lakshmi-broliers.onrender.com`, `DATABASE_URL`, `DELIVERY_SERVICEABLE_CITIES` (owner-approved list), `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`, and either `CLOUDINARY_URL` or the three `CLOUDINARY_*` values. Use the exact active API key/secret pair from the same Cloudinary product environment; do not use the values in old local files or Docker images. Set `WHATSAPP_NUMBER` as required.
 - Ensure `CSRF_TRUSTED_ORIGINS` lists the exact Render URL.
 
 ### AWS Elastic Beanstalk

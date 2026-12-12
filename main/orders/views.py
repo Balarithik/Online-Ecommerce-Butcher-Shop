@@ -399,7 +399,7 @@ def Orders(request, product_id):
                 'selected_address': selected_address,
                 'order_token': request.POST.get('order_token', uuid.uuid4()),
                 'delivery_quote_url': reverse('delivery_quote_api'),
-            }, status=503)
+            }, status=400)
 
         raw_token = request.POST.get('order_token', '')
         try:

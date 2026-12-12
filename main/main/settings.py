@@ -71,6 +71,14 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # JS cart/auth forms read csrftoken for X-CSRFToken headers
 
+# Optional explicit delivery allowlist. Empty preserves current V1 coverage until
+# the owner confirms the exact villages/cities served by the shop.
+DELIVERY_SERVICEABLE_CITIES = tuple(
+    " ".join(city.casefold().split())
+    for city in os.environ.get("DELIVERY_SERVICEABLE_CITIES", "").split(",")
+    if city.strip()
+)
+
 
 # Application definition
 
@@ -100,6 +108,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "main.security.AdditionalSecurityHeadersMiddleware",
 
 ]
 
@@ -165,6 +174,24 @@ else:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+# Use a database-backed cache in production so throttling is shared across
+# Gunicorn workers and app instances connected to the same database.
+if DEBUG:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "aramcuts-local",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+            "TIMEOUT": 900,
         }
     }
 
@@ -304,6 +331,8 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "True").lower() == "true"
     SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
     # Keep auth pages and CSRF cookies aligned behind Render/EB reverse proxies.
     SESSION_COOKIE_SAMESITE = "Lax"
     CSRF_COOKIE_SAMESITE = "Lax"
