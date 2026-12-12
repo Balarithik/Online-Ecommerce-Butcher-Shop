@@ -304,8 +304,8 @@ def Checkout(request, product_id=None, qty='1'):
     saved_addresses = request.user.saved_addresses.all()
     selected_address = None
     
-    profile = CustomerProfile.objects.filter(user=request.user).first()\n    initial_data['name'] = request.user.get_full_name() or (profile.mobile if profile else '')
     profile = CustomerProfile.objects.filter(user=request.user).first()
+    initial_data['name'] = request.user.get_full_name() or (profile.mobile if profile else '')
     if profile and profile.mobile:
         initial_data['mobile'] = profile.mobile
 
