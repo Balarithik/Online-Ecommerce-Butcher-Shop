@@ -52,7 +52,7 @@ CLOUDINARY_API_SECRET=...
 
 Admin create/edit uploads go through a signed Django endpoint (`upload_product_image`). JPG/PNG/WebP up to 5 MB; public IDs stored under `products_images/`.
 
-### City-based delivery pricing
+### Village-based distance pricing
 
 The current V1 checkout does not call Google Maps, OpenStreetMap, geocoding, or routing APIs. Village autocomplete is backed by a curated local catalog in `orders/delivery_areas.py`. Each listed village has an approximate distance from the shared Uchipuli map-pin centre; the quote and final order are validated server-side.
 
@@ -159,7 +159,7 @@ Production entry: Gunicorn via `Procfile`. Build helper: `build.sh` (install dep
 | File | Purpose |
 |------|---------|
 | `models.py` | `Order`, `OrderItem`, `Cart`, `CartItem`, delivery pricing settings and distance slabs. |
-| `views.py` | Cart APIs, checkout, Google Maps delivery quote endpoint, place order, my orders, confirmation. |
+| `views.py` | Cart APIs, village autocomplete and delivery quote endpoints, checkout, place order, my orders, confirmation. |
 | `forms.py` | `OrderForm` with server-side address/payment/cut/slot validation. |
 | `notifications.py` | MSG91 transactional SMS delivery and retry helpers. |
 | `delivery.py` | Server-side village validation and distance-slab delivery fee rules. |
