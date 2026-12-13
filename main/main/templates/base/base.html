@@ -418,21 +418,6 @@
         </button>
       </div>
 
-      <!-- Free Delivery Progress Bar (Licious feature) -->
-      <div class="px-5 py-3 bg-primary/5 border-b border-outline-variant/40">
-        <div class="flex items-center justify-between text-xs mb-1.5">
-          <span class="font-semibold text-primary flex items-center gap-1">
-            <span class="material-symbols-outlined text-[16px]">electric_bolt</span>
-            Express Delivery 45-60 mins
-          </span>
-          <span class="text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded-full text-[10px]">FREE
-            DELIVERY</span>
-        </div>
-        <div class="w-full h-1.5 bg-outline-variant/40 rounded-full overflow-hidden">
-          <div class="h-full bg-emerald-500 rounded-full w-full"></div>
-        </div>
-      </div>
-
       <!-- Drawer Items Container -->
       <div id="cart-items-list" class="flex-grow overflow-y-auto p-5 space-y-4">
         <!-- Rendered dynamically by JS -->
@@ -645,8 +630,7 @@
           body: JSON.stringify({
             product_id: product.id,
             qty: product.qty || 1,
-            cut_preference: product.cut_preference || 'Curry Cut (Medium)',
-            delivery_slot: product.delivery_slot || 'Express Delivery (45-60 Mins)'
+            cut_preference: product.cut_preference || 'Curry Cut (Medium)'
           })
         });
         if (res.ok) {
