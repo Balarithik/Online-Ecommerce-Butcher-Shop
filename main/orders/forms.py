@@ -3,11 +3,6 @@ from django import forms
 from decimal import Decimal
 from .models import Order
 
-DELIVERY_SLOT_CHOICES = [
-    ('Express Delivery (45-60 Mins)', 'Express Delivery (45-60 Mins)'),
-    ('Same Day Delivery', 'Same Day Delivery'),
-]
-
 CUT_PREFERENCE_CHOICES = [
     ('Curry Cut (Medium)', 'Curry Cut (Medium)'),
     ('Biryani Cut (Large)', 'Biryani Cut (Large)'),
@@ -30,11 +25,6 @@ class OrderForm(forms.ModelForm):
         max_value=Decimal('100.000'),
         decimal_places=3,
         initial=Decimal('1.000')
-    )
-    delivery_slot = forms.ChoiceField(
-        choices=DELIVERY_SLOT_CHOICES,
-        required=False,
-        initial='Express Delivery (45-60 Mins)',
     )
     cut_preference = forms.ChoiceField(
         choices=CUT_PREFERENCE_CHOICES,
@@ -90,7 +80,6 @@ class OrderForm(forms.ModelForm):
             'name',
             'mobile',
             'instructions',
-            'delivery_slot',
             'cut_preference',
             'payment_method',
         ]
