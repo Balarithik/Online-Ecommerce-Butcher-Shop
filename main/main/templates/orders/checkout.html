@@ -461,11 +461,13 @@
       input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
     }
+    const suppressNextInput = new WeakSet();
     function chooseSuggestion(input, list, area) {
       input.value = area.name;
-      closeList(input, list);
+      suppressNextInput.add(input);
       input.dispatchEvent(new Event('input', {bubbles: true}));
       input.dispatchEvent(new Event('change', {bubbles: true}));
+      closeList(input, list);
     }
     function renderSuggestions(input, list, areas) {
       list.replaceChildren();
@@ -498,6 +500,10 @@
     }
     inputs.forEach(({input, list}) => {
       input.addEventListener('input', () => {
+        if (suppressNextInput.has(input)) {
+          suppressNextInput.delete(input);
+          return;
+        }
         clearTimeout(suggestionTimer);
         const query = input.value.trim();
         const requestId = ++activeRequest;
