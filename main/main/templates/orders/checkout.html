@@ -12,7 +12,7 @@
           Express Butcher Checkout
         </div>
         <h1 class="text-2xl md:text-3xl font-extrabold text-on-surface tracking-tight">Delivery & Payment Details</h1>
-        <p class="text-xs md:text-sm text-on-surface-variant mt-1">Direct from our hygienic hub to your kitchen in 45-60 minutes.</p>
+        <p class="text-xs md:text-sm text-on-surface-variant mt-1">Freshly prepared and delivered to your doorstep.</p>
       </div>
 
       <!-- Trust Badges -->
@@ -42,8 +42,6 @@
     {% if saved_addresses %}
     <input type="hidden" name="saved_address_id" id="saved_address_id" value="{{ selected_address.pk|default:'' }}">
     {% endif %}
-    <input type="hidden" id="selected_slot_input" name="delivery_slot" value="Express Delivery (45-60 Mins)">
-    <datalist id="delivery-area-options"></datalist>
 
     <!-- Left Column: Form Details (7 cols) -->
     <div class="lg:col-span-7 min-w-0 space-y-6">
@@ -167,7 +165,10 @@
           </div>
           <label class="block text-xs font-semibold text-on-surface-variant">Or enter a different delivery address</label>
           <textarea id="manual_address_override" rows="3" placeholder="Door number, street, area, landmark, PIN code" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20" oninput="useManualAddressOverride()"></textarea>
-          <input id="manual_address_city" type="text" list="delivery-area-options" autocomplete="off" placeholder="Start typing your village / city" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm" oninput="useManualAddressOverride()">
+          <div class="relative village-autocomplete">
+            <input id="manual_address_city" type="text" autocomplete="off" placeholder="Start typing your village / city" aria-autocomplete="list" aria-expanded="false" aria-controls="manual-address-suggestions" class="w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-sm" oninput="useManualAddressOverride()">
+            <div id="manual-address-suggestions" class="absolute left-0 right-0 top-full z-40 mt-1 hidden max-h-64 overflow-y-auto rounded-xl border border-outline-variant bg-white shadow-xl" role="listbox"></div>
+          </div>
           <p class="text-xs text-on-surface-variant">Leave blank to use your selected saved address.</p>
           <a href="{% url 'customer_account' %}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
             <span class="material-symbols-outlined text-sm">edit_location_alt</span> Add or manage addresses
@@ -251,7 +252,10 @@
 
           <div>
             <label for="addr_city" class="block text-xs font-semibold text-on-surface uppercase tracking-wider mb-1">Village / City *</label>
-            <input type="text" id="addr_city" list="delivery-area-options" autocomplete="off" value="{{ form.village_city.value|default:'Uchipuli' }}" placeholder="Start typing your village / city" required class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright text-xs" oninput="syncFullAddress()">
+            <div class="relative village-autocomplete">
+              <input type="text" id="addr_city" autocomplete="off" value="{{ form.village_city.value|default:'Uchipuli' }}" placeholder="Start typing your village / city" required aria-autocomplete="list" aria-expanded="false" aria-controls="village-city-suggestions" class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright text-xs" oninput="syncFullAddress()">
+              <div id="village-city-suggestions" class="absolute left-0 right-0 top-full z-40 mt-1 hidden max-h-64 overflow-y-auto rounded-xl border border-outline-variant bg-white shadow-xl" role="listbox"></div>
+            </div>
             <p class="text-[11px] text-on-surface-variant mt-1">Suggestions show approximate distance and delivery fee from Uchipuli. Select a listed village.</p>
             {% if form.village_city.errors %}<p class="text-red-600 text-xs mt-1">{{ form.village_city.errors.0 }}</p>{% endif %}
           </div>
@@ -267,61 +271,28 @@
         </div>
       
 
-      <!-- SECTION 3: Delivery Slot -->
+      <!-- SECTION 3: Delivery Instructions -->
       <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 p-5 md:p-6 shadow-sm">
         <div class="flex items-center gap-2.5 text-primary mb-4 pb-3 border-b border-outline-variant/40">
           <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <span class="material-symbols-outlined text-[20px]">electric_moped</span>
+            <span class="material-symbols-outlined text-[20px]">edit_note</span>
           </div>
           <div>
-            <h2 class="font-bold text-base text-on-surface">3. Delivery Slot</h2>
-            <p class="text-xs text-on-surface-variant">Your order is cut fresh and dispatched as soon as preparation is complete.</p>
+            <h2 class="font-bold text-base text-on-surface">3. Delivery Instructions</h2>
+            <p class="text-xs text-on-surface-variant">Add any helpful notes for the butcher or delivery rider.</p>
           </div>
         </div>
-
-        <!-- Slot Options -->
-        <div class="mb-5">
-          <label class="block text-xs font-semibold text-on-surface uppercase tracking-wider mb-2.5">
-            Delivery
-          </label>
-          <div class="grid grid-cols-1 gap-3" id="slotSelector">
-            
-            <!-- Express Slot (Selected by default) -->
-            <div 
-              onclick="selectSlot('Express Delivery (45-60 Mins)', this)"
-              class="slot-card active p-3 rounded-xl border-2 border-primary bg-primary/5 cursor-pointer transition-all flex items-start justify-between"
-            >
-              <div class="flex items-start gap-2.5">
-                <span class="material-symbols-outlined text-primary text-[22px] mt-0.5" style="font-variation-settings: 'FILL' 1;">bolt</span>
-                <div>
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-xs text-on-surface">Express Delivery</span>
-                    <span class="bg-emerald-100 text-emerald-800 text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase">Fastest</span>
-                  </div>
-                  <p class="text-[11px] text-primary font-semibold mt-0.5">Cut fresh and dispatched immediately · arrives in 45-60 minutes</p>
-                </div>
-              </div>
-              <span class="material-symbols-outlined text-primary text-[18px] slot-radio" style="font-variation-settings: 'FILL' 1;">radio_button_checked</span>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- Special Instructions -->
-        <div>
-          <label class="block text-xs font-semibold text-on-surface uppercase tracking-wider mb-1">
-            Special Instructions for Butcher / Delivery Rider (Optional)
-          </label>
-          <input 
-            type="text" 
-            name="instructions" 
-            id="id_instructions" 
-            value="{{ form.instructions.value|default:'' }}"
-            placeholder="e.g. Ring the bell, Extra washed, Leave with security" 
-            class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright text-xs focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-          />
-        </div>
-
+        <label for="id_instructions" class="block text-xs font-semibold text-on-surface uppercase tracking-wider mb-1">
+          Special Instructions (Optional)
+        </label>
+        <input
+          type="text"
+          name="instructions"
+          id="id_instructions"
+          value="{{ form.instructions.value|default:'' }}"
+          placeholder="e.g. Ring the bell, extra washed, leave with security"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright text-xs focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+        />
       </div>
 
       <!-- SECTION 4: Payment Options -->
@@ -404,17 +375,6 @@
           </div>
         </div>
 
-        <!-- Expected Delivery Time Notice (Licious feature) -->
-        <div class="mb-5 p-3.5 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent rounded-xl border border-primary/20 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[22px]">timer</span>
-          </div>
-          <div>
-            <p class="text-xs font-bold text-on-surface">Estimated Arrival Time</p>
-            <p class="text-xs font-extrabold text-primary" id="estimated_time_text">Today in 45-60 Mins</p>
-          </div>
-        </div>
-
         <!-- Bill Details -->
         <div class="space-y-2.5 text-xs pb-4 border-b border-outline-variant/40">
           <div class="flex justify-between text-on-surface-variant">
@@ -488,40 +448,99 @@
   const deliveryAreaSuggestionsUrl = "{{ delivery_area_suggestions_url }}";
 
   function setupVillageAutocomplete() {
-    const datalist = document.getElementById('delivery-area-options');
-    if (!datalist) return;
-    let suggestionTimer;
     const inputs = [
-      document.getElementById('addr_city'),
-      document.getElementById('manual_address_city')
-    ].filter(Boolean);
-    inputs.forEach(input => {
-      input.setAttribute('list', 'delivery-area-options');
-      input.setAttribute('autocomplete', 'off');
+      {input: document.getElementById('addr_city'), list: document.getElementById('village-city-suggestions')},
+      {input: document.getElementById('manual_address_city'), list: document.getElementById('manual-address-suggestions')}
+    ].filter(item => item.input && item.list);
+
+    let activeRequest = 0;
+    let suggestionTimer;
+    function closeList(input, list) {
+      list.classList.add('hidden');
+      list.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    function chooseSuggestion(input, list, area) {
+      input.value = area.name;
+      closeList(input, list);
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+    function renderSuggestions(input, list, areas) {
+      list.replaceChildren();
+      if (!areas.length) {
+        const empty = document.createElement('p');
+        empty.className = 'px-4 py-3 text-sm text-on-surface-variant';
+        empty.textContent = 'No matching villages found. Try another spelling.';
+        list.appendChild(empty);
+      } else {
+        areas.forEach((area, index) => {
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.id = list.id + '-option-' + index;
+          option.setAttribute('role', 'option');
+          option.setAttribute('aria-selected', 'false');
+          option.className = 'flex w-full items-center justify-between gap-3 border-b border-outline-variant/50 px-4 py-3 text-left last:border-b-0 hover:bg-primary/5 focus:bg-primary/5 focus:outline-none';
+          const name = document.createElement('span');
+          name.className = 'text-sm font-semibold text-on-surface';
+          name.textContent = area.name;
+          const meta = document.createElement('span');
+          meta.className = 'shrink-0 text-xs font-medium text-on-surface-variant';
+          meta.textContent = area.label || '';
+          option.append(name, meta);
+          option.addEventListener('click', () => chooseSuggestion(input, list, area));
+          list.appendChild(option);
+        });
+      }
+      list.classList.remove('hidden');
+      input.setAttribute('aria-expanded', 'true');
+    }
+    inputs.forEach(({input, list}) => {
       input.addEventListener('input', () => {
         clearTimeout(suggestionTimer);
         const query = input.value.trim();
+        const requestId = ++activeRequest;
         suggestionTimer = setTimeout(async () => {
           try {
             const response = await fetch(`${deliveryAreaSuggestionsUrl}?q=${encodeURIComponent(query)}`, {
               credentials: 'same-origin',
               headers: {'Accept': 'application/json'}
             });
-            if (!response.ok) return;
+            if (!response.ok || requestId !== activeRequest) return;
             const payload = await response.json();
-            datalist.replaceChildren();
-            (payload.results || []).forEach(area => {
-              const option = document.createElement('option');
-              option.value = area.name;
-              option.label = area.label;
-              datalist.appendChild(option);
-            });
+            if (requestId === activeRequest) renderSuggestions(input, list, payload.results || []);
           } catch (error) {
-            // Native input remains usable if suggestions are temporarily unavailable.
+            closeList(input, list);
           }
-        }, 140);
+        }, query ? 120 : 0);
       });
-      input.dispatchEvent(new Event('input', {bubbles: true}));
+      input.addEventListener('focus', () => input.dispatchEvent(new Event('input')));
+      input.addEventListener('keydown', event => {
+        const options = Array.from(list.querySelectorAll('[role="option"]'));
+        const current = options.findIndex(option => option.getAttribute('aria-selected') === 'true');
+        if (event.key === 'Escape') {
+          closeList(input, list);
+        } else if (event.key === 'ArrowDown' && options.length) {
+          event.preventDefault();
+          const next = Math.min(current + 1, options.length - 1);
+          options.forEach((option, index) => option.setAttribute('aria-selected', String(index === next)));
+          input.setAttribute('aria-activedescendant', options[next].id);
+        } else if (event.key === 'ArrowUp' && options.length) {
+          event.preventDefault();
+          const next = Math.max(current - 1, 0);
+          options.forEach((option, index) => option.setAttribute('aria-selected', String(index === next)));
+          input.setAttribute('aria-activedescendant', options[next].id);
+        } else if (event.key === 'Enter' && current >= 0) {
+          event.preventDefault();
+          options[current].click();
+        }
+      });
+    });
+    document.addEventListener('click', event => {
+      inputs.forEach(({input, list}) => {
+        if (!input.parentElement.contains(event.target)) closeList(input, list);
+      });
     });
   }
 
@@ -598,33 +617,6 @@
     document.getElementById('hidden_address').value = fullStr;
     document.getElementById('address_preview_text').textContent = fullStr;
     scheduleDeliveryQuote();
-  }
-
-  function selectSlot(slotText, card) {
-    document.getElementById('selected_slot_input').value = slotText;
-    document.getElementById('estimated_time_text').textContent = slotText.includes('Express') ? 'Today in 45-60 Mins' : slotText;
-
-    document.querySelectorAll('.slot-card').forEach(c => {
-      c.classList.remove('border-primary', 'bg-primary/5', 'active');
-      c.classList.add('border-outline-variant', 'bg-surface-bright');
-      const radio = c.querySelector('.slot-radio');
-      if (radio) {
-        radio.textContent = 'radio_button_unchecked';
-        radio.classList.remove('text-primary');
-        radio.classList.add('text-on-surface-variant');
-        radio.style.fontVariationSettings = "'FILL' 0";
-      }
-    });
-
-    card.classList.add('border-primary', 'bg-primary/5', 'active');
-    card.classList.remove('border-outline-variant', 'bg-surface-bright');
-    const activeRadio = card.querySelector('.slot-radio');
-    if (activeRadio) {
-      activeRadio.textContent = 'radio_button_checked';
-      activeRadio.classList.add('text-primary');
-      activeRadio.classList.remove('text-on-surface-variant');
-      activeRadio.style.fontVariationSettings = "'FILL' 1";
-    }
   }
 
   function useManualAddressOverride() {
