@@ -133,7 +133,7 @@ class CustomerAddressForm(forms.ModelForm):
             "label": forms.Select(attrs={"class": INPUT_CLASS}),
             "recipient_name": forms.TextInput(attrs={"class": INPUT_CLASS}),
             "mobile": forms.TelInput(attrs={"class": INPUT_CLASS, "maxlength": "10"}),
-            "village_city": forms.TextInput(attrs={"class": INPUT_CLASS, "placeholder": "e.g. Uchipuli"}),
+            "village_city": forms.TextInput(attrs={"class": INPUT_CLASS, "placeholder": "Start typing your village / city", "autocomplete": "off", "aria-autocomplete": "list", "aria-controls": "account-village-suggestions"}),
             "address": forms.Textarea(attrs={"class": INPUT_CLASS, "rows": 3, "placeholder": "House / flat, street, area, city and PIN code"}),
         }
 

@@ -1,5 +1,77 @@
 {% extends "base/base.html" %}
-{% block title %}Your Account - Lakshmi Broliers{% endblock %}
+{% block title %}Your Account - Lakshmi Broliers<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const input = document.getElementById('id_village_city');
+    const list = document.getElementById('account-village-suggestions');
+    if (!input || !list) return;
+    let timer;
+    let requestId = 0;
+    let suppressInput = false;
+    const endpoint = "{% url 'delivery_area_suggestions_api' %}";
+    const closeList = () => {
+      list.classList.add('hidden');
+      list.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+    };
+    const render = areas => {
+      list.replaceChildren();
+      areas.forEach(area => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.setAttribute('role', 'option');
+        option.className = 'flex w-full items-center justify-between gap-3 border-b border-outline-variant/50 px-4 py-3 text-left last:border-b-0 hover:bg-primary/5 focus:bg-primary/5 focus:outline-none';
+        const name = document.createElement('span');
+        name.className = 'text-sm font-semibold text-on-surface';
+        name.textContent = area.name;
+        const meta = document.createElement('span');
+        meta.className = 'shrink-0 text-xs font-medium text-on-surface-variant';
+        meta.textContent = area.label || '';
+        option.append(name, meta);
+        option.addEventListener('click', () => {
+          suppressInput = true;
+          input.value = area.name;
+          input.dispatchEvent(new Event('input', {bubbles: true}));
+          closeList();
+        });
+        list.appendChild(option);
+      });
+      if (areas.length) {
+        list.classList.remove('hidden');
+        input.setAttribute('aria-expanded', 'true');
+      } else closeList();
+    };
+    input.addEventListener('input', () => {
+      if (suppressInput) { suppressInput = false; return; }
+      clearTimeout(timer);
+      const query = input.value.trim();
+      const currentRequest = ++requestId;
+      timer = setTimeout(async () => {
+        try {
+          const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`, {
+            credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+          });
+          if (!response.ok || currentRequest !== requestId) return;
+          const payload = await response.json();
+          if (currentRequest === requestId) render(payload.results || []);
+        } catch (error) { closeList(); }
+      }, query ? 120 : 0);
+    });
+    input.addEventListener('focus', () => input.dispatchEvent(new Event('input')));
+    input.addEventListener('keydown', event => {
+      const options = Array.from(list.querySelectorAll('[role="option"]'));
+      if (event.key === 'Escape') closeList();
+      if (event.key === 'Enter' && options.length && !list.classList.contains('hidden')) {
+        event.preventDefault();
+        options[0].click();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!input.parentElement.contains(event.target)) closeList();
+    });
+  });
+</script>
+{% endblock %}
 
 {% block content %}
 <main class="mx-auto max-w-6xl px-margin-mobile py-8 md:px-margin-desktop md:py-12">
@@ -99,7 +171,14 @@
             {% for field in address_form %}
             <div class="{% if field.name == 'address' %}sm:col-span-2{% endif %}">
               <label for="{{ field.id_for_label }}" class="text-xs font-bold uppercase tracking-wide text-on-surface-variant">{{ field.label }}</label>
+              {% if field.name == 'village_city' %}
+              <div class="relative">
+                {{ field }}
+                <div id="account-village-suggestions" class="absolute left-0 right-0 top-full z-40 mt-1 hidden max-h-64 overflow-y-auto rounded-xl border border-outline-variant bg-white shadow-xl" role="listbox"></div>
+              </div>
+              {% else %}
               {{ field }}
+              {% endif %}
               {% for error in field.errors %}<p class="mt-1 text-xs font-semibold text-red-700">{{ error }}</p>{% endfor %}
             </div>
             {% endfor %}

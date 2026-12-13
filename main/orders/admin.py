@@ -14,7 +14,7 @@ class OrderAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "placement_token")
     fieldsets = (
         ("Order", {"fields": ("user", "product_name", "product_id", "name", "mobile", "quantity", "price", "status")}),
-        ("Delivery", {"fields": ("location", "delivery_city", "delivery_slot", "delivery_charge", "instructions")}),
+        ("Delivery", {"fields": ("location", "delivery_city", "delivery_charge", "instructions")}),
         ("Payment", {"fields": ("payment_method", "cut_preference", "sms_opt_in")}),
         ("System", {"fields": ("placement_token", "created_at")}),
     )
