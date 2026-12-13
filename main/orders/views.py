@@ -92,7 +92,6 @@ def _format_cart_response(cart):
             'image': image_url,
             'qty': float(item.quantity),
             'cut_preference': item.cut_preference,
-            'delivery_slot': item.delivery_slot,
             'subtotal': float(item.subtotal),
         })
 
@@ -126,7 +125,6 @@ def cart_add_api(request):
     except ValueError:
         return JsonResponse({'error': 'Quantity must be between 0.250 and 100 kg.'}, status=400)
     cut_pref = data.get('cut_preference', 'Curry Cut (Medium)').strip()
-    del_slot = data.get('delivery_slot', 'Express Delivery (45-60 Mins)').strip()
 
     cart = get_or_create_cart(request)
     cart_item, created = CartItem.objects.get_or_create(
@@ -135,15 +133,12 @@ def cart_add_api(request):
         defaults={
             'quantity': qty_val,
             'cut_preference': cut_pref,
-            'delivery_slot': del_slot
         }
     )
     if not created:
         cart_item.quantity = (cart_item.quantity + qty_val).quantize(Decimal('0.001'))
         if cut_pref:
             cart_item.cut_preference = cut_pref
-        if del_slot:
-            cart_item.delivery_slot = del_slot
         cart_item.save()
 
     return JsonResponse(_format_cart_response(cart))
@@ -346,7 +341,6 @@ def Checkout(request, product_id=None, qty='1'):
             initial_data['mobile'] = initial_data.get('mobile') or last_order.mobile
             initial_data['address'] = last_order.location
             initial_data['cut_preference'] = last_order.cut_preference
-            initial_data['delivery_slot'] = last_order.delivery_slot
 
     form = OrderForm(initial=initial_data)
     available_products = Products.objects.filter(is_available=True).exclude(id=product.id)[:4]
@@ -395,7 +389,6 @@ def Orders(request, product_id):
         village_city = form.cleaned_data.get('village_city', '').strip()
         instructions = form.cleaned_data.get('instructions', '').strip()
         quantity = form.cleaned_data.get('quantity', Decimal('1.000'))
-        delivery_slot = form.cleaned_data.get('delivery_slot', 'Express Delivery (45-60 Mins)')
         cut_preference = form.cleaned_data.get('cut_preference') or 'Curry Cut (Medium)'
         payment_method = form.cleaned_data.get('payment_method', 'Cash on Delivery')
         
@@ -438,7 +431,6 @@ def Orders(request, product_id):
             'location': location,
             'delivery_city': village_city,
             'instructions': instructions,
-            'delivery_slot': delivery_slot,
             'cut_preference': cut_preference,
             'payment_method': payment_method,
             'product_id': product_id,
@@ -576,7 +568,6 @@ def order_confirmation_view(request, order_id):
         'mobile': order.mobile,
         'location': order.location,
         'instructions': order.instructions,
-        'delivery_slot': order.delivery_slot,
         'cut_preference': order.cut_preference,
         'payment_method': order.payment_method,
         'quantity': order.quantity,
